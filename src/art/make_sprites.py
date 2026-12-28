@@ -1,6 +1,6 @@
 # Copyright 2026 caraprince
 # SPDX-License-Identifier: Apache-2.0
-"""把 香菜布丁.png 拆成遊戲用的圖層：body（無臉、無牌子）、leaves（香菜）、sign（牌子）。
+"""把 香菜布丁.png 拆成遊戲用的圖層：body（身體，無臉、無牌子、無手）、leaves（香菜）。
 只有換主角圖時才需要重跑：python make_sprites.py（需要 Pillow 和 numpy）
 座標以原圖放大 4 倍為準。"""
 from pathlib import Path
@@ -59,6 +59,8 @@ for seed in ((500, 170), (700, 170), (480, 290), (700, 310), (588, 320)):  # 只
 leaf = leaf.point(lambda v: 255 if v == 128 else 0)
 leaf = leaf.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(1.6))
 hole.paste(255, mask=leaf.filter(ImageFilter.MaxFilter(13)).point(lambda v: 255 if v > 20 else 0))
+ImageDraw.Draw(hole).ellipse((385, 296, 835, 398), fill=255)   # 香菜甩出去時會露出頭頂，連葉子的影子一起補掉
+stroke(ImageDraw.Draw(hole), spline([(276, 712), (262, 800), (238, 960)]), 255, 104)   # 左邊的反光下半截被牌子遮住，整條重畫
 
 # 在原尺寸用擴散法補洞；外框以外的顏色不參與
 inner = Image.new('L', (W, H), 0)
@@ -87,6 +89,9 @@ body.paste(fill, mask=m)
 low = Image.new('L', (W, H), 0)   # 底部被陰影、牌子蓋住的一圈
 ImageDraw.Draw(low).rectangle((180, 1020, 1000, H), fill=255)
 body.paste(fill, mask=low.filter(ImageFilter.GaussianBlur(8)))
+shine = Image.new('L', (W, H), 0)
+stroke(ImageDraw.Draw(shine), spline([(274, 718), (264, 790), (256, 872)]), 235, 52)
+body.paste((255, 255, 250), mask=shine.filter(ImageFilter.GaussianBlur(2)))
 d = ImageDraw.Draw(body)
 stroke(d, line, (8, 6, 16))
 alpha = Image.new('L', (W, H), 0)
@@ -98,16 +103,9 @@ body.putalpha(alpha)
 leaves = big.copy()
 leaves.putalpha(Image.fromarray(np.minimum(np.asarray(leaf), np.asarray(big.getchannel('A')))))
 
-# 牌子：轉正後取出字，貼到重畫的白板上
-cx, cy = 577, 1035
-flat = Image.alpha_composite(Image.new('RGBA', (W, H), 'white'), big).rotate(-4.1, Image.BICUBIC, center=(cx, cy))
-sign = Image.new('RGBA', (640, 390), (0, 0, 0, 0))
-ImageDraw.Draw(sign).rounded_rectangle((13, 13, 626, 376), 26, fill='white', outline=(18, 12, 12), width=16)
-sign.paste(flat.crop((cx - 160, cy - 158, cx + 160, cy + 158)), (160, 37))
-
 out = here / 'sprites'
 out.mkdir(exist_ok=True)
-for name, im, crop in (('body', body, (140, 250, 1080, 1130)), ('leaves', leaves, (370, 30, 850, 400)), ('sign', sign, None)):
-    im = im.crop(crop) if crop else im
+for name, im, crop in (('body', body, (140, 250, 1080, 1130)), ('leaves', leaves, (370, 30, 850, 400))):
+    im = im.crop(crop)
     im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(out / f'{name}.webp', quality=92, method=6)
     print(name, im.width // 2, im.height // 2, (out / f'{name}.webp').stat().st_size)

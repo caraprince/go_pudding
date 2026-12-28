@@ -5,52 +5,56 @@
 
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, sx: 10, sy: -21, sr: -.07, ss: 1, grip: 0, lr: 0, ls: 1, flip: 1 };
+// bx by br 身體位移和旋轉；qx qy 壓扁拉長；lx ly 香菜離開頭頂多遠（中間會長出莖）；lr 香菜方向，0 朝上、1.57 朝前；ls 香菜大小；lf 香菜水平翻轉
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, lx: 0, ly: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
 const HERO_ANIM = {
-  l1: [[0, { sx: -6, sy: -34, sr: -.3, qx: .95, qy: 1.05 }], [5, { sx: 56, sy: -38, sr: .05, bx: 9, br: .1, qx: 1.08, qy: .95 }], [11, { sx: 50, sy: -36, bx: 7, br: .06 }], [20, {}]],
-  l2: [[0, { sx: 34, sy: -20, sr: .9, grip: 1 }], [4, { sx: 20, sy: -92, sr: -1.5, grip: 1, br: -.12 }], [8, { sx: 62, sy: -34, sr: .45, grip: 1, bx: 12, br: .16, ss: 1.12 }], [14, { sx: 56, sy: -24, sr: .6, grip: 1, bx: 9, br: .1 }], [22, {}]],
-  l3: [[0, { sx: 30, sy: -30, grip: 1 }], [5, { sx: -56, sy: -44, sr: .2, grip: 1, br: -.15, flip: .4 }], [8, { sx: 0, sy: -40, grip: 1, flip: -1, ss: 1.15 }], [11, { sx: 68, sy: -42, grip: 1, flip: 1, br: .12, bx: 12, ss: 1.2 }], [17, { sx: 60, sy: -36, grip: 1, bx: 10 }], [26, {}]],
-  launch: [[0, { sx: 30, sy: -14, sr: .8, grip: 1, qy: .82, qx: 1.13 }], [5, { sx: 34, sy: -6, sr: 1, grip: 1, qy: .76, qx: 1.18 }], [10, { sx: 42, sy: -112, sr: -.9, grip: 1, by: -26, br: -.14, qy: 1.2, qx: .9, ss: 1.2 }], [20, { sx: 20, sy: -112, sr: -1.4, grip: 1, by: -14, qy: 1.08, qx: .96 }], [34, {}]],
-  h: [[0, { sx: 14, sy: -50, grip: 1 }], [9, { sx: -22, sy: -112, sr: -1.9, grip: 1, br: -.22, qy: 1.12, qx: .93, by: -6 }], [12, { sx: -20, sy: -114, sr: -2, grip: 1, br: -.24, qy: 1.14, by: -10 }], [15, { sx: 66, sy: -16, sr: .25, grip: 1, bx: 14, br: .26, qy: .84, qx: 1.14, ss: 1.3 }], [26, { sx: 62, sy: -14, sr: .2, grip: 1, bx: 12, br: .18, qy: .92, qx: 1.06, ss: 1.2 }], [38, {}]],
-  finish: [[0, { sx: -10, sy: -40, grip: 1 }], [11, { sx: -58, sy: -52, sr: -.3, grip: 1, br: -.3, bx: -14, qx: 1.05, ss: 1.3 }], [14, { sx: -60, sy: -54, sr: -.34, grip: 1, br: -.34, bx: -16, ss: 1.4 }], [18, { sx: 80, sy: -46, sr: .1, grip: 1, br: .24, bx: 22, qx: 1.12, qy: .92, ss: 1.6 }], [30, { sx: 70, sy: -62, sr: -.5, grip: 1, br: .1, bx: 14, ss: 1.4 }], [44, {}]],
-  al1: [[0, { sx: 6, sy: -60, sr: -.7, grip: 1 }], [5, { sx: 58, sy: -42, sr: .2, grip: 1, br: .16 }], [16, {}]],
-  al2: [[0, { sx: 40, sy: -20, sr: .8, grip: 1 }], [5, { sx: 54, sy: -76, sr: -.6, grip: 1, br: -.2 }], [16, {}]],
-  al3: [[0, { grip: 1, sx: 40, sy: -40 }], [5, { grip: 1, sx: -50, sy: -40, flip: -1 }], [9, { grip: 1, sx: 66, sy: -44, br: .2, ss: 1.25 }], [22, {}]],
-  ah: [[0, { grip: 1, sx: 0, sy: -60, br: 0 }], [8, { grip: 1, sx: -30, sy: -108, sr: -2, br: -.4, qy: 1.1 }], [12, { grip: 1, sx: 56, sy: -2, sr: 1, br: .5, ss: 1.35, qy: 1.05 }], [34, { grip: 1, sx: 46, sy: 0, sr: 1, br: .3 }]],
-  slide: [[0, { br: .1 }], [5, { sx: 46, sy: -20, sr: .1, br: -.36, qx: 1.16, qy: .8, lr: -.5 }], [20, { sx: 46, sy: -20, br: -.32, qx: 1.12, qy: .82, lr: -.4 }], [30, {}]],
-  magic: [[0, { lr: .1 }], [7, { br: -.16, lr: -.7, ls: 1.15, qy: .92, sx: 0 }], [11, { br: .22, bx: 8, lr: .7, ls: .7, qy: 1.05 }], [26, {}]],
-  guard: [[0, { sx: 22, sy: -30 }], [4, { sx: 34, sy: -42, sr: 0, ss: 1.18, br: -.06, qy: .92, qx: 1.05 }]],
-  ult: [[0, {}], [16, { qy: .66, qx: 1.26, sx: 10, sy: -14 }], [28, { by: -70, qy: 1.25, qx: .86, sx: 0, sy: -132, ss: 1.4, lr: .3 }], [82, { by: -78, sx: 0, sy: -134, ss: 1.4 }], [96, { qy: .8, qx: 1.15 }], [104, {}]],
-  win: [[0, { sx: 0, sy: -122, sr: 0, ss: 1.25 }]]
+  l1: [[0, { lx: -12, ly: -4, lr: -.7, br: -.1, qx: .95, qy: 1.05 }], [5, { lx: 40, ly: 34, lr: 1.5, ls: 1.5, bx: 9, br: .14, qx: 1.07, qy: .95 }], [11, { lx: 36, ly: 32, lr: 1.55, ls: 1.45, bx: 7, br: .1 }], [20, {}]],
+  l2: [[0, { lx: 14, ly: 10, lr: .6, ls: 1.2 }], [4, { lx: -14, ly: -30, lr: -.6, ls: 1.35, br: -.14, qy: 1.06 }], [8, { lx: 44, ly: 46, lr: 1.95, ls: 1.65, bx: 12, br: .18, qy: .94 }], [14, { lx: 38, ly: 46, lr: 2.05, ls: 1.5, bx: 9, br: .12 }], [22, {}]],
+  l3: [[0, { lx: 10, ly: 14, lr: .8 }], [5, { lx: -46, ly: 36, lr: -1.5, ls: 1.45, br: -.12, flip: .4 }], [8, { lx: 0, ly: 48, lr: 0, ls: 1.4, flip: -1 }], [11, { lx: 50, ly: 38, lr: 1.55, ls: 1.75, br: .12, bx: 12 }], [17, { lx: 44, ly: 38, lr: 1.6, ls: 1.6, bx: 10 }], [26, {}]],
+  launch: [[0, { lx: 20, ly: 30, lr: 1.6, qy: .82, qx: 1.13 }], [5, { lx: 40, ly: 48, lr: 2.2, ls: 1.4, qy: .76, qx: 1.18, br: .12 }], [10, { lx: 34, ly: -34, lr: .35, ls: 1.9, by: -26, br: -.14, qy: 1.2, qx: .9 }], [20, { lx: 6, ly: -34, lr: -.25, ls: 1.65, by: -14, qy: 1.08, qx: .96 }], [34, {}]],
+  h: [[0, { lx: 0, ly: -10 }], [9, { lx: -34, ly: -24, lr: -1.1, ls: 1.6, br: -.22, qy: 1.12, qx: .93, by: -6 }], [12, { lx: -36, ly: -24, lr: -1.2, ls: 1.85, br: -.26, qy: 1.14, by: -10 }], [15, { lx: 50, ly: 48, lr: 1.95, ls: 2.05, bx: 14, br: .3, qy: .84, qx: 1.14 }], [26, { lx: 46, ly: 48, lr: 2, ls: 1.85, bx: 12, br: .2, qy: .92, qx: 1.06 }], [38, {}]],
+  finish: [[0, { lx: -16, ly: 4, lr: -.7 }], [11, { lx: -50, ly: 26, lr: -1.5, ls: 1.7, br: -.3, bx: -14, qx: 1.05 }], [14, { lx: -52, ly: 26, lr: -1.55, ls: 1.95, br: -.34, bx: -16 }], [18, { lx: 58, ly: 32, lr: 1.5, ls: 2.4, br: .24, bx: 22, qx: 1.12, qy: .92 }], [30, { lx: 46, ly: -12, lr: .9, ls: 1.9, br: .1, bx: 14 }], [44, {}]],
+  al1: [[0, { lx: -10, ly: -8, lr: -.7 }], [5, { lx: 42, ly: 36, lr: 1.6, ls: 1.5, br: .16 }], [16, {}]],
+  al2: [[0, { lx: 34, ly: 44, lr: 2, ls: 1.3 }], [5, { lx: 36, ly: -8, lr: .8, ls: 1.6, br: -.2 }], [16, {}]],
+  al3: [[0, { lx: 10, ly: 14, lr: .8 }], [5, { lx: -46, ly: 38, lr: -1.5, ls: 1.5, flip: -1 }], [9, { lx: 50, ly: 38, lr: 1.55, ls: 1.85, br: .2 }], [22, {}]],
+  ah: [[0, { ly: -8 }], [8, { lx: -26, ly: -26, lr: -1, ls: 1.6, br: -.4, qy: 1.1 }], [12, { lx: 34, ly: 62, lr: 2.6, ls: 2, br: .5, qy: 1.05 }], [34, { lx: 30, ly: 60, lr: 2.6, ls: 1.75, br: .35 }]],
+  slide: [[0, { br: .1 }], [5, { br: 1.12, by: -4, lx: 8, lr: .42, ls: 1.6, qx: .92, qy: 1.12 }], [20, { br: 1.08, by: -4, lx: 6, lr: .42, ls: 1.55, qx: .94, qy: 1.1 }], [30, {}]],
+  magic: [[0, { lr: .1 }], [7, { br: -.16, lx: -14, ly: -6, lr: -.9, ls: 1.35, qy: .92 }], [10, { br: .22, bx: 8, lx: 30, ly: 22, lr: 1.4, ls: 1.4, qy: 1.05 }], [12, { br: .18, bx: 8, lr: .3, ls: .3 }], [28, {}]],
+  guard: [[0, { lx: 16, ly: 10, ls: 1.2 }], [4, { lx: 34, ly: 72, lr: .08, ls: 1.85, br: -.06, qy: .92, qx: 1.05 }]],
+  ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [82, { by: -78, ls: 2.8 }], [96, { qy: .8, qx: 1.15 }], [104, {}]]
 };
 
 function heroPose(e) {
   const t = e.t, T = e.age;
-  if (e.state === 'atk' && HERO_ANIM[e.move]) return keyframes(POSE, HERO_ANIM[e.move], t);
+  if (e.state === 'atk' && HERO_ANIM[e.move]) {
+    const p = keyframes(POSE, HERO_ANIM[e.move], t);
+    if (e.move === 'ult' && t > 20 && t < 90) p.lr = Math.sin(t * .5) * .28;
+    return p;
+  }
   const p = { ...POSE };
   switch (e.state) {
     case 'atk':
-      if (e.move === 'roll') { p.br = t * .42; p.sx = 4; p.sy = -30; p.lr = -.4; p.qx = p.qy = .95; }
-      if (e.move === 'copter') { p.flip = Math.cos(t * .7); p.sx = 54 * Math.cos(t * .7); p.sy = -46; p.ls = 1.25; p.lr = Math.sin(t * 1.4) * .25; p.grip = 1; }
+      if (e.move === 'roll') { p.br = t * .42; p.ls = 1.5; p.lr = -.35; p.qx = p.qy = .95; }
+      if (e.move === 'copter') { p.flip = Math.cos(t * .5); p.ls = 2; p.lf = Math.cos(t * 1.3); p.lr = Math.sin(t * .6) * .1; p.qy = 1.06; }
       break;
     case 'guard': return keyframes(POSE, HERO_ANIM.guard, t);
-    case 'hurt': p.br = -.28 * Math.max(0, 1 - t / 24); p.bx = -6; p.lr = -.35; p.sr = .4; p.qx = 1.05; p.qy = .94; break;
-    case 'air': p.br = -clamp(t * .09, 0, 1.45); p.sr = t * .2; p.sx = 30; p.sy = -70; p.lr = -.4; break;
-    case 'down': case 'dead': p.br = -1.5; p.by = 12; p.sx = 46; p.sy = -6; p.sr = .1; p.qy = .9; break;
+    case 'hurt': p.br = -.28 * Math.max(0, 1 - t / 24); p.bx = -6; p.lr = -.45; p.qx = 1.05; p.qy = .94; break;
+    case 'air': p.br = -clamp(t * .09, 0, 1.45); p.lr = -.5; break;
+    case 'down': case 'dead': p.br = -1.5; p.by = 12; p.lr = -.3; p.ls = .9; p.qy = .9; break;
     case 'getup': p.br = -1.5 * Math.max(0, 1 - t / 14); p.qy = t > 14 ? .85 : 1; break;
-    case 'win': { const k = Math.abs(Math.sin(T * .11)); Object.assign(p, HERO_ANIM.win[0][1], { by: -26 * k, qy: .92 + .14 * k, qx: 1.06 - .1 * k, sr: Math.sin(T * .11) * .15 }); break; }
+    case 'win': { const k = Math.abs(Math.sin(T * .11)); Object.assign(p, { by: -26 * k, qy: .92 + .14 * k, qx: 1.06 - .1 * k, lr: Math.sin(T * .22) * .3, ls: 1.15 + .25 * k }); break; }
     default:
       if (e.y > 0) {
         const v = clamp(e.vy / 12, -1, 1);
-        p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .07; p.br = v * -.08; p.lr = -v * .25; p.sy = -24 + v * 6; p.sr = -.07 - v * .15;
-        if (e.gliding) { p.ls = 1.15; p.lr = Math.sin(T * 1.5) * .4; }
+        p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .07; p.br = v * -.08; p.lr = -v * .25;
+        if (e.gliding) { p.ls = 1.5; p.lf = Math.cos(T * 1.1); p.lr = 0; }
       } else if (Math.abs(e.vx) > .5) {
         const run = e.running, w = T * (run ? .42 : .3), k = Math.abs(Math.sin(w));
         p.by = -k * (run ? 9 : 6); p.br = Math.sin(w) * .07 + (run ? .16 : .04); p.qy = .95 + k * .08; p.qx = 1.04 - k * .06;
-        p.lr = run ? -.3 + Math.sin(w * 2) * .1 : Math.sin(w) * .12; p.sr = Math.sin(w) * .08; p.sx = run ? 16 : 11;
+        p.lr = run ? -.3 + Math.sin(w * 2) * .1 : Math.sin(w) * .12;
       } else {
         const k = Math.sin(T * .075);
-        p.qy = 1 + k * .018; p.qx = 1 - k * .014; p.lr = Math.sin(T * .05) * .05; p.sy = -21 - k * 1.2;
+        p.qy = 1 + k * .018; p.qx = 1 - k * .014; p.lr = Math.sin(T * .05) * .05;
       }
   }
   if (e.squash > 0) { p.qy *= 1 - .24 * e.squash; p.qx *= 1 + .2 * e.squash; }
@@ -81,47 +85,42 @@ function heroFace(g, e) {          // 單位：原圖 4 倍座標，原點在布
   if (hurt) { g.ellipse(-5, -300, 34, 28, 0, 0, 7); g.fillStyle = '#7a2320'; g.fill(); g.stroke(); }
   else {
     const o = mad ? 1.25 : 1;
-    g.moveTo(-76 * o, -334); g.lineTo(68 * o, -334); g.quadraticCurveTo(40 * o, -334 + 62 * o, -5, -334 + 62 * o); g.quadraticCurveTo(-50 * o, -334 + 62 * o, -76 * o, -334); g.closePath();
-    g.fillStyle = '#6d211c'; g.fill();
-    g.save(); g.clip(); g.fillStyle = '#ff7d90'; g.beginPath(); g.ellipse(-5, -334 + 66 * o, 42, 24, 0, 0, 7); g.fill(); g.restore();
-    g.stroke();
+    const m = new Path2D(), b = -334 + 62 * o;
+    m.moveTo(-76 * o, -334); m.lineTo(68 * o, -334); m.quadraticCurveTo(40 * o, b, -5, b); m.quadraticCurveTo(-50 * o, b, -76 * o, -334); m.closePath();
+    g.fillStyle = '#6d211c'; g.fill(m);
+    g.save(); g.clip(m); g.fillStyle = '#ff7d90'; g.beginPath(); g.ellipse(-5, b + 4 * o, 42, 24, 0, 0, 7); g.fill(); g.restore();
+    g.stroke(m);
   }
   g.restore();
 }
 
 function drawHero(g, e) {
-  const p = heroPose(e);
-  if (Math.abs(p.flip) < .35) p.flip = p.flip < 0 ? -.35 : .35;      // 轉身時不要扁成一條線
+  const p = heroPose(e), min = v => Math.abs(v) < .35 ? (v < 0 ? -.35 : .35) : v;      // 轉身時不要扁成一條線
+  const flip = min(p.flip);
   g.save();
   g.scale(e.face, 1);
   g.translate(p.bx, p.by);
-  const drawSign = () => {
-    g.save();
-    g.translate(p.sx, p.sy); g.rotate(p.sr); g.scale(p.ss, p.ss);
-    g.scale(e.face, 1);                 // 牌子再翻回來，字才不會左右相反
-    g.drawImage(IMG.sign, -36.6, -22.3, 73.2, 44.6);
-    g.scale(e.face, 1);
-    const hs = p.grip > .5 ? [[-33, -7], [-31, 9]] : [[-36, 1], [36, 0]];
-    for (const [x, y] of hs) {
-      g.beginPath(); g.arc(x, y, 6.6, 0, 7); g.fillStyle = '#fbe3b6'; g.fill();
-      g.lineWidth = 1.9; g.strokeStyle = INK; g.stroke();
-      g.lineWidth = 1; g.strokeStyle = '#c69a5c'; g.beginPath(); g.moveTo(x - 3, y - 1.6); g.quadraticCurveTo(x, y - 3, x + 3, y - 1); g.moveTo(x - 3, y + 1.6); g.quadraticCurveTo(x, y + .4, x + 2.6, y + 2); g.stroke();
-    }
-    g.restore();
-  };
-  const behind = p.flip < 0;
-  if (behind) drawSign();
   g.save();
   g.translate(0, -48); g.rotate(p.br); g.translate(0, 48);
-  g.scale(p.qx * p.flip * HK, p.qy * HK);
+  g.scale(p.qx * flip * HK, p.qy * HK);
   g.drawImage(IMG.body, -470, -869, 940, 880);
-  if (p.flip > 0) heroFace(g, e);
-  g.save();
-  g.translate(-18, -774); g.rotate(p.lr); g.scale(p.ls, p.ls * (1 + Math.abs(p.lr) * .08));
+  if (flip > 0) heroFace(g, e);
+  g.restore();
+
+  // 香菜：頭頂的位置跟著身體旋轉、壓扁，甩出去時用莖連著
+  const x0 = -18 * HK * p.qx * flip, y0 = -774 * HK * p.qy + 48, c = Math.cos(p.br), s = Math.sin(p.br);
+  const ax = x0 * c - y0 * s, ay = x0 * s + y0 * c - 48, x = ax + p.lx, y = ay + p.ly;
+  if (Math.hypot(p.lx, p.ly) > 5) {
+    const up = Math.min(34, Math.hypot(p.lx, p.ly) * .6);
+    g.lineCap = 'round';
+    for (const [w, col] of [[9.5, '#0d3f16'], [5.5, '#3fa232'], [1.8, '#93d95a']]) {
+      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + s * up + p.lx * .45, ay - c * up + Math.min(0, p.ly) * .4, x, y);
+      g.lineWidth = w; g.strokeStyle = col; g.stroke();
+    }
+  }
+  g.translate(x, y); g.rotate(p.br + p.lr);
+  g.scale(HK * p.ls * p.qx * min(p.lf), HK * p.ls * p.qy);
   g.drawImage(IMG.leaves, -222, -315, 480, 370);
-  g.restore();
-  g.restore();
-  if (!behind) drawSign();
   g.restore();
 }
 
@@ -312,7 +311,10 @@ const Bg = {
       g.fillStyle = b; g.beginPath(); g.ellipse(x, y, 14, 12, 0, 0, 7); g.fill(); g.fillStyle = '#6b3416'; g.fillRect(x - 5, y - 14, 10, 3.5); g.fillRect(x - 5, y + 10.5, 10, 3.5); g.fillStyle = '#ffce3a'; g.fillRect(x - 1, y + 14, 2, 8);
     }
   },
-  tile(g, l, off, y) { for (let x = -(((off % l.w) + l.w) % l.w); x < W; x += l.w) g.drawImage(l.c, x, y, l.w + .6, l.h); },
+  tile(g, l, off, y) {                   // 對齊實際像素，接縫才不會出現細線
+    const snap = v => Math.round(v * this.scale) / this.scale;
+    for (let x = -(((off % l.w) + l.w) % l.w); x < W; x += l.w) { const a = snap(x); g.drawImage(l.c, a, y, snap(x + l.w) - a, l.h); }
+  },
   draw(g, cam, t) {
     const L = this.layers;
     g.drawImage(L.sky.c, 0, 0, W, 360);

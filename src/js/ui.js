@@ -73,7 +73,7 @@ function drawFx(g, f, cam) {
       const [ax, ay, r, a0, a1] = f.arc, q = easeOut(Math.min(1, f.t / 5)); let s0 = f.rev ? a1 : a0, s1 = lerp(s0, f.rev ? a0 : a1, q);
       if (s0 > s1) [s0, s1] = [s1, s0];
       g.scale(f.face, 1); g.translate(ax, -ay); g.globalAlpha = (1 - k) * .85;
-      g.beginPath(); g.arc(0, 0, r, s0, s1); g.arc(-r * .22, 0, r * .82, s1, s0, true); g.closePath(); g.fillStyle = f.big ? '#ffe08a' : '#fff6da'; g.fill();
+      g.beginPath(); g.arc(0, 0, r, s0, s1); g.arc(-r * .22, 0, r * .82, s1, s0, true); g.closePath(); g.fillStyle = f.big ? '#d8f56a' : '#c9f59a'; g.fill();
     }
   }
   g.restore();
@@ -217,7 +217,7 @@ const Menu = {
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
     const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['奔跑', '同方向快速兩下'], ['換戰線', touch ? '往上或往下滑' : `↑ ↓ 或 ${L('laneUp')} ${L('laneDown')}`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳，按住滑翔）`], ['香菜魔法', L('magic')], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `${L('ult')}（綠色能量全滿）`]];
     const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic');
-    const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['布丁滑壘', `奔跑中 ${l}`], ['布丁滾滾', `奔跑中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
+    const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['香菜衝刺', `奔跑中 ${l}`], ['布丁滾滾', `奔跑中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 122 + i * 38; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 17, w, 35, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };
     col(left, 52, 416, '#a5e67a', '基本'); col(right, 504, 428, '#ff9a6a', '招式');
   },

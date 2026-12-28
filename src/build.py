@@ -25,7 +25,7 @@ def put(html, mark, text):
     return html.replace(mark, text)
 
 
-sprites = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in sorted((SRC / 'art/sprites').glob('*.webp'))}
+sprites = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in (SRC / 'art/sprites/body.webp', SRC / 'art/sprites/leaves.webp')}
 html = put(read('template.html'), '/*{{style.css}}*/', read('style.css'))
 html = put(html, '{{icon}}', sprites['leaves'])
 blocks = [f'<script>\n// 香菜布丁角色圖 Copyright 2026 caraprince，保留所有權利，不在 Apache 2.0 授權範圍內\nconst SPRITES = {json.dumps(sprites)};\n</script>']

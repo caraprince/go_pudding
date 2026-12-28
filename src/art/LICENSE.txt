@@ -3,8 +3,7 @@ Copyright 2026 caraprince. All rights reserved. 保留所有權利。
 
 適用範圍：
 - 「香菜布丁」的角色造型
-- src/art/香菜布丁.png
-- src/art/sprites/ 裡的所有圖片
+- src/art/ 裡的所有圖片，包括 香菜布丁.png、香菜布丁-遊戲版.png 和 sprites/
 - 內嵌在 index.html 的同一批圖片
 
 以上內容不在本專案 Apache License 2.0 的授權範圍內。未經著作權人書面許可，
