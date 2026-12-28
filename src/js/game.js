@@ -1,0 +1,509 @@
+// Copyright 2026 caraprince
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+// 戰鬥規則。每秒固定 60 步，數字單位都是「格」（1/60 秒）和遊戲座標。
+// 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
+
+const GRAV = .62;
+const HERO = { hp: 120, walk: 3.6, run: 6.4, jump: 12.4, jump2: 10.4, w: 64, h: 92 };
+
+/* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
+   launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人 */
+const MOVES = {
+  l1: { dur: 20, act: [4, 8], box: [0, 98, 0, 100], dmg: 6, kb: 3, stop: 4, next: 10, push: 2.6, snd: 'swing', arc: [48, 40, 34, -.9, .9] },
+  l2: { dur: 22, act: [5, 9], box: [0, 104, 0, 120], dmg: 6, kb: 3, stop: 4, next: 12, push: 3, snd: 'swing', arc: [22, 48, 62, -1.5, .9] },
+  l3: { dur: 26, act: [6, 13], box: [-80, 108, 0, 105], dmg: 8, kb: 3.4, stop: 5, next: 15, push: 3.2, snd: 'swing', arc: [8, 42, 82, -.7, .8] },
+  launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
+  h: { dur: 38, act: [13, 18], box: [0, 118, 0, 125], dmg: 17, launch: [6.5, 7], power: 2, stop: 10, next: 30, push: 4, snd: 'swingBig', arc: [20, 52, 80, -1.6, .9], thud: 16 },
+  finish: { dur: 44, act: [15, 20], box: [-10, 130, 0, 130], dmg: 22, launch: [15, 7], power: 3, bowl: 1, stop: 15, next: 38, push: 6, snd: 'swingBig', arc: [16, 48, 104, -1.2, .8] },
+  al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
+  al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
+  al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
+  ah: { dur: 34, act: [9, 15], box: [-15, 105, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 34, snd: 'swingBig', arc: [16, 30, 78, -1.1, 1.4] },
+  slide: { dur: 32, act: [3, 22], box: [0, 84, 0, 60], dmg: 10, launch: [3, 9], power: 1, stop: 6, next: 22, dash: 9, snd: 'swingBig' },
+  roll: { dur: 42, act: [6, 34], box: [-50, 62, 0, 100], dmg: 6, launch: [7, 6], power: 2, rehit: 9, stop: 4, next: 38, dash: 8.6, snd: 'swingBig' },
+  magic: { dur: 28, act: [99, 99], box: [0, 0, 0, 0], dmg: 0, next: 18, cost: 20, snd: 'leaf' },
+  copter: { dur: 46, act: [3, 44], box: [-84, 84, -20, 125], dmg: 5, launch: [.6, 6], power: 1, air: 1, rehit: 7, stop: 2, next: 46, cost: 20, snd: 'leaf' },
+  ult: { dur: 104, act: [999, 999], box: [0, 0, 0, 0], dmg: 0, next: 104, cost: 100, snd: 'ult' }
+};
+
+const FOES = {
+  spoon: { name: '湯匙兵', hp: 42, w: 46, h: 104, spd: 2.1, range: 78, wind: 26, act: [3, 8], rec: 30, dmg: 9, box: [0, 88, 0, 110], cool: [50, 120] },
+  chili: { name: '辣椒弟', hp: 34, w: 46, h: 88, spd: 2.3, range: 330, wind: 36, act: [4, 5], rec: 34, dmg: 10, cool: [80, 150] },
+  durian: { name: '榴槤大叔', hp: 170, w: 88, h: 98, spd: 1.4, range: 112, wind: 40, act: [4, 9], rec: 44, dmg: 18, box: [-20, 122, 0, 120], armor: 1, cool: [60, 110] },
+  boss: { name: '榴槤大王', hp: 580, w: 112, h: 132, spd: 1.7, range: 140, wind: 42, act: [4, 10], rec: 56, dmg: 17, box: [-30, 160, 0, 150], armor: 1, cool: [40, 80] }
+};
+
+// 關卡：走到 x 就鎖住畫面，打完一波再出下一波。[種類, 戰線, 從哪邊進場]
+const ZONES = [
+  { x: 240, waves: [[['spoon', 1, 1], ['spoon', 0, 1]], [['spoon', 2, 1], ['spoon', 1, -1], ['spoon', 0, 1]]] },
+  { x: 1100, waves: [[['chili', 1, 1], ['spoon', 0, 1], ['spoon', 2, 1]], [['chili', 0, -1], ['chili', 2, 1], ['spoon', 1, 1], ['spoon', 1, -1]]] },
+  { x: 2000, waves: [[['durian', 1, 1], ['spoon', 0, 1]], [['spoon', 0, -1], ['spoon', 2, 1], ['chili', 1, 1], ['spoon', 1, -1], ['chili', 0, 1]]] },
+  { x: 2900, boss: 1, waves: [[['boss', 1, 1]]] }
+];
+const STAGE_END = 2900 + W;
+
+let uid = 1;
+const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], time: 0 };
+
+/* ───── 開局 ───── */
+function newHero() {
+  return { id: uid++, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: HERO.hp, hpMax: HERO.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, tap: { d: 0, t: 0 }, combo: 0, hurtN: 0 };
+}
+function startGame(zone = 0, keep = null) {
+  G.hero = newHero();
+  G.foes = []; G.shots = []; G.fx = []; G.items = [];
+  G.zone = zone; G.wave = -1; G.locked = false; G.waveWait = 0;
+  G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam;
+  if (zone) { G.hero.x = G.cam + 200; G.hero.mp = 60; }
+  G.shake = 0; G.stop = 0; G.slow = 0; G.flash = 0; G.dark = 0;
+  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0;
+  G.stat = keep || { time: 0, taken: 0, best: 0, retry: 0, ko: 0 };
+  G.hint = zone ? HINTS.length : 0; G.hintT = 0;
+  G.mode = 'play';
+  Sound.music(zone === 3 ? 'boss' : 'stage');
+}
+
+const HINTS = [
+  { need: 'move', text: () => Input.last === 'touch' ? '左半邊畫面拖曳移動，快速點兩下同方向可以奔跑' : Input.last === 'pad' ? '左搖桿或十字鍵移動，同方向快速推兩下可以奔跑' : '← → 或 A D 移動，同方向快速按兩下可以奔跑' },
+  { need: 'lane', text: () => Input.last === 'touch' ? '往上或往下滑，切換前中後三條戰線' : `↑ ↓ 切換前中後三條戰線（也可以用 ${Input.label('laneUp')}、${Input.label('laneDown')}）` },
+  { need: 'finish', text: () => `連按 ${Input.label('light')} 四下，把敵人打飛出去撞倒別人` },
+  { need: 'launch', text: () => `${Input.label('light')} 接 ${Input.label('heavy')} 可以把敵人挑上天，再按 ${Input.label('jump')} 追上去打` },
+  { need: 'guard', text: () => `按住 ${Input.label('guard')} 防禦，敵人打到的瞬間才按會彈開攻擊` },
+  { need: 'magic', text: () => `${Input.label('magic')} 射出香菜飛刃，綠色能量滿了按 ${Input.label('ult')} 放大絕` }
+];
+function did(what) { const h = HINTS[G.hint]; if (h && h.need === what && G.hintT > 40) { G.hint++; G.hintT = 0; } }
+
+/* ───── 特效 ───── */
+const fx = (type, o) => { if (G.fx.length < 260) G.fx.push({ type, t: 0, life: 20, x: 0, y: 0, z: 1, vx: 0, vy: 0, ...o }); };
+function burst(x, y, z, n, color, spd = 6, o = {}) { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(.3, 1) * spd; fx('dot', { x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 2, r: rand(2, 5), color: Array.isArray(color) ? pick(color) : color, life: rand(16, 32), g: .35, ...o }); } }
+function shake(n) { G.shake = Math.max(G.shake, n); }
+function hitFx(x, y, z, big, color = '#fff3b0') {
+  fx('star', { x, y, z, r: big ? 56 : 34, life: big ? 14 : 10, color, rot: rand(0, 3) });
+  burst(x, y, z, big ? 14 : 6, [color, '#fff', '#ffb347'], big ? 9 : 6);
+}
+
+/* ───── 每一步 ───── */
+function stepGame() {
+  const h = G.hero;
+  G.time++;
+  readHero(h);                                   // 停格時也收按鍵，連段比較好接
+  if (G.stop > 0) { G.stop--; stepFx(true); return; }
+  if (G.slow > 0 && G.slow-- % 3) { stepFx(true); return; }
+  if (G.mode === 'play') G.stat.time++;
+  stepHero(h);
+  G.foes.forEach(stepFoe);
+  G.shots.forEach(stepShot); G.shots = G.shots.filter(s => s.life > 0);
+  G.items.forEach(stepItem); G.items = G.items.filter(s => s.life > 0);
+  G.foes = G.foes.filter(f => !f.gone);
+  stepFx(false);
+  if (G.comboT > 0 && --G.comboT === 0) G.combo = 0;
+  stepStage();
+  if (G.hint < HINTS.length) G.hintT++;
+}
+function stepFx(frozen) {
+  for (const f of G.fx) {
+    if (frozen && f.type !== 'dot') continue;
+    f.t++; f.x += f.vx; f.y += f.vy;
+    if (f.g) { f.vy -= f.g; if (f.y < 0) { f.y = 0; f.vy *= -.3; f.vx *= .6; } }
+  }
+  G.fx = G.fx.filter(f => f.t < f.life);
+  G.shake *= .86; if (G.flash > 0) G.flash--;
+}
+
+function stepStage() {
+  const h = G.hero, z = ZONES[G.zone];
+  const want = clamp(h.x - W * .42 + h.face * 40, G.camMin, z ? z.x : STAGE_END - W);
+  if (!G.locked) {
+    G.cam += clamp((want - G.cam) * .09, -9, 9);
+    G.camMin = Math.max(G.camMin, G.cam - 200);
+    if (z && G.cam > z.x - 3) { G.cam = G.camMin = z.x; G.locked = true; G.wave = -1; G.waveWait = 10; G.goT = 0; if (z.boss) Sound.music('boss'); }
+  } else if (G.mode === 'play') {
+    if (!G.foes.some(f => f.state !== 'dead')) {
+      if (G.waveWait > 0) G.waveWait--;
+      else if (++G.wave < z.waves.length) { z.waves[G.wave].forEach((w, i) => spawn(w[0], w[1], w[2], i * 22)); G.waveWait = 45; }
+      else {
+        G.locked = false; G.zone++;
+        if (G.zone >= ZONES.length) { G.mode = 'win'; G.endT = 0; h.state = h.y > 0 ? 'free' : 'win'; h.t = 0; Sound.music(null); Sound.play('win'); }
+        else { G.goT = 1; Sound.play('go'); h.hp = Math.min(h.hpMax, h.hp + 45); h.mp = Math.min(100, h.mp + 20); }
+      }
+    }
+  }
+  if (G.goT) G.goT++;
+  if (G.mode === 'win' || G.mode === 'lose') G.endT++;
+}
+const bounds = () => [G.cam + 40, G.cam + W - 40];
+
+function spawn(kind, lane, side, delay = 0) {
+  const d = FOES[kind];
+  const f = { id: uid++, kind, d, x: side > 0 ? G.cam + W + 70 + delay : G.cam - 70 - delay, y: 0, vx: 0, vy: 0, lane, z: lane, face: -side, hp: d.hp, hpMax: d.hp, w: d.w, h: d.h, state: 'enter', t: -delay, age: Math.floor(rand(0, 100)), cool: rand(20, 70), laneCool: 60, juggle: 0, slot: rand(-1, 1), flash: 0, armorHp: 0, color: pick(['#e2483d', '#3f7fd9', '#e6a12c']) };
+  if (kind === 'boss') { G.boss = f; f.summon = false; }
+  G.foes.push(f);
+}
+
+/* ───── 主角 ───── */
+function setState(e, s) { e.state = s; e.t = 0; }
+function readHero(h) {
+  const P = Input.pressed;
+  if (G.mode !== 'play') return;
+  for (const a of ['light', 'heavy', 'jump', 'magic', 'ult']) if (P[a]) h.buf = { a, t: 11 };
+  if (h.buf && --h.buf.t <= 0) h.buf = null;
+  for (const [k, d] of [['left', -1], ['right', 1]]) if (P[k]) {
+    if (h.tap.d === d && G.time - h.tap.t < 17) h.dashReq = d;
+    h.tap = { d, t: G.time };
+  }
+  if (P.up || P.laneUp) h.laneReq = { d: -1, t: 10 };
+  if (P.down || P.laneDown) h.laneReq = { d: 1, t: 10 };
+  if (h.laneReq && --h.laneReq.t <= 0) h.laneReq = null;
+}
+
+function startMove(h, name, dir) {
+  const m = MOVES[name];
+  if (m.cost) { if (h.mp < m.cost) { h.noMp = 30; h.buf = null; Sound.play('warn'); return false; } h.mp -= m.cost; }
+  setState(h, 'atk'); h.move = name; h.hits = new Map(); h.buf = null; h.landed = false; h.gliding = false;
+  if (dir) h.face = dir;
+  if (m.dash) h.vx = h.face * m.dash; else if (h.y <= 0) h.vx = 0;
+  if (name === 'ult') { h.inv = 120; h.vy = 0; h.y = 0; G.dark = 104; did('magic'); Input.rumble(500, .6); }
+  if (name === 'finish') did('finish');
+  if (name === 'magic') did('magic');
+  if (name === 'copter') { h.vy = 3; did('magic'); }
+  if (!m.arc) Sound.play(m.snd);
+  return true;
+}
+
+function nextMove(h, a) {                         // 目前狀態按下 a 會出什麼招
+  const air = h.y > 0, m = h.state === 'atk' ? h.move : null;
+  if (a === 'ult') return air ? null : 'ult';
+  if (a === 'magic') return air ? 'copter' : 'magic';
+  if (air) {
+    if (a === 'heavy') return 'ah';
+    return { al1: 'al2', al2: 'al3' }[m] || (m ? null : h.airUsed ? null : 'al1');
+  }
+  if (h.running && !m) return a === 'light' ? 'slide' : 'roll';
+  if (a === 'light') return { l1: 'l2', l2: 'l3', l3: 'finish' }[m] || 'l1';
+  return { l1: 'launch', l2: 'launch', l3: 'finish' }[m] || 'h';
+}
+
+function jump(h, dir) {
+  if (h.y <= 0) { h.vy = HERO.jump; h.y = 1; h.jumps = 1; Sound.play('jump'); fx('ring', { x: h.x, y: 2, z: h.z, r: 34, life: 14, flat: 1, color: '#ffe9c9' }); }
+  else { h.vy = HERO.jump2; h.jumps = 2; h.airUsed = false; Sound.play('jump2'); burst(h.x, h.y + 96, h.z, 6, ['#6fcf4a', '#3f9a2c'], 4, { leaf: 1 }); }
+  h.airUsed = false; h.buf = null; h.vx = dir * (h.running ? HERO.run : HERO.walk);
+  setState(h, 'free');
+}
+
+function stepHero(h) {
+  h.t++; h.age++;
+  if (h.inv > 0) h.inv--;
+  if (h.noMp > 0) h.noMp--;
+  if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
+  h.squash *= .8;
+  const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
+  h.mp = Math.min(100, h.mp + .035);
+  if (h.laneT > 0) h.laneT--;
+  const canAct = h.state === 'free' || h.state === 'guard';
+
+  if (canAct && h.laneReq && ground && !(h.laneT > 0)) {
+    const n = h.lane + h.laneReq.d;
+    if (n >= 0 && n <= 2) { h.lane = n; h.laneT = 11; h.inv = Math.max(h.inv, 9); h.squash = .5; Sound.play('lane'); fx('ring', { x: h.x, y: 2, z: h.z, r: 30, life: 12, flat: 1, color: '#ffe9c9' }); did('lane'); }
+    h.laneReq = null;
+  }
+
+  if (h.state === 'free') {
+    if (G.mode === 'win' && ground) { setState(h, 'win'); h.vx = 0; return; }
+    if (h.dashReq && ground) { h.running = true; h.face = h.dashReq; fx('puff', { x: h.x - h.face * 20, y: 6, z: h.z, r: 16, life: 16 }); }
+    h.dashReq = 0;
+    if (!dir || (h.running && dir !== h.face && ground)) h.running = h.running && !ground;
+    if (dir) { h.face = dir; if (G.hintT > 70) did('move'); }
+    const sp = dir * (h.running ? HERO.run : HERO.walk);
+    h.vx = lerp(h.vx, sp, ground ? .35 : .12);
+    if (ground && Math.abs(h.vx) < .2) h.vx = 0;
+    if (h.running && ground && h.age % 8 === 0) fx('puff', { x: h.x - h.face * 26, y: 5, z: h.z, r: 9, life: 14, vx: -h.face });
+    h.gliding = !ground && I.jump && h.vy < 0;
+    const b = h.buf?.a;
+    if (b === 'jump') { if (ground || h.jumps < 2) jump(h, dir); }
+    else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
+    else if (I.guard && ground) { setState(h, 'guard'); h.running = false; }
+  } else if (h.state === 'guard') {
+    h.vx *= .7;
+    if (dir && h.t > 6) h.face = dir;
+    const b = h.buf?.a;
+    if (b === 'jump') jump(h, dir);
+    else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
+    else if (!I.guard && h.t > 8) setState(h, 'free');
+  } else if (h.state === 'atk') stepAttack(h, dir);
+  else if (h.state === 'hurt') { h.vx *= .85; if (h.t > 20) setState(h, 'free'); }
+  else if (h.state === 'air') { h.inv = Math.max(h.inv, 2); }
+  else if (h.state === 'down') { h.vx *= .8; h.inv = Math.max(h.inv, 2); if (h.hp <= 0) { setState(h, 'dead'); G.mode = 'lose'; G.endT = 0; Sound.music(null); Sound.play('lose'); } else if (h.t > 26) setState(h, 'getup'); }
+  else if (h.state === 'getup') { if (h.t > 18) { setState(h, 'free'); h.inv = 70; } }
+  else if (h.state === 'dead') h.vx *= .8;
+
+  h.x += h.vx;
+  if (h.y > 0 || h.vy > 0) {
+    const float = h.state === 'atk' && MOVES[h.move].air;
+    h.vy -= h.move === 'copter' && h.state === 'atk' ? .12 : h.gliding ? .2 : float && h.vy < 0 && h.move !== 'ah' ? GRAV * .45 : GRAV;
+    if (h.gliding) h.vy = Math.max(h.vy, -2.6);
+    h.y += h.vy;
+    if (h.y <= 0) {
+      const fell = h.vy; h.y = 0; h.vy = 0; h.jumps = 0; h.airUsed = false; h.gliding = false; h.squash = 1;
+      if (h.state === 'air') {
+        if (h.t > 6 && fell < -7 && !h.bounced) { h.vy = 5; h.y = 1; h.bounced = true; } else { setState(h, 'down'); h.bounced = false; }
+        Sound.play('hitBig'); shake(5);
+      } else {
+        Sound.play('land'); fx('puff', { x: h.x, y: 4, z: h.z, r: 14, life: 14 });
+        if (h.state === 'atk') { if (h.move === 'ah') { shake(7); fx('ring', { x: h.x, y: 2, z: h.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); Sound.play('slam'); } setState(h, 'free'); h.vx *= .3; }
+      }
+    }
+  }
+  const [L, R] = bounds();
+  h.x = clamp(h.x, L, R);
+  h.z += clamp(h.lane - h.z, -.14, .14);
+}
+
+function stepAttack(h, dir) {
+  const m = MOVES[h.move], t = h.t;
+  if (m.dash) { h.vx *= t > m.act[1] ? .84 : .985; if (h.age % 4 === 0) fx('puff', { x: h.x - h.face * 30, y: 5, z: h.z, r: 12, life: 14 }); }
+  else if (h.y <= 0) h.vx = t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
+  else h.vx = lerp(h.vx, dir * 3, h.move === 'copter' ? .1 : .04);
+
+  if (t === m.act[0] && m.arc) { Sound.play(m.snd); fx('arc', { follow: h, x: 0, y: 0, z: h.z, face: h.face, arc: m.arc, rev: m.rev, life: 11, big: m.stop > 7 }); }
+  if (m.thud && t === m.thud) { shake(6); fx('ring', { x: h.x + h.face * 70, y: 2, z: h.z, r: 60, life: 16, flat: 1, color: '#ffd98a' }); Sound.play('land'); }
+  if (t >= m.act[0] && t <= m.act[1]) {
+    const rehit = m.rehit || 999;
+    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, m.box, f)) if (strike(f, m, h.face, h.x)) h.hits.set(f.id, t);
+    for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, m.box, s)) {      // 把火球打回去
+      s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e'); G.fx.push({ type: 'word', s: '打回去！', x: h.x, y: 130, z: h.z, vx: 0, vy: .8, t: 0, life: 40, color: '#ffd23e' });
+    }
+  }
+  if (h.move === 'magic' && t === 11) {
+    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: 11, life: 80, age: 0, hits: new Set() });
+    burst(h.x + h.face * 40, 60, h.z, 8, ['#6fcf4a', '#a5e67a'], 5, { leaf: 1 });
+  }
+  if (h.move === 'copter') { if (t % 3 === 0) burst(h.x, h.y + 70, h.z, 2, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 8, { leaf: 1 }); if (t < 24) h.vy = Math.max(h.vy, 2.2); }
+  if (h.move === 'ult') {
+    if (t === 28) { h.y = 0; shake(6); }
+    if ([40, 54, 68, 82].includes(t)) {
+      const last = t === 82;
+      shake(last ? 18 : 10); G.flash = last ? 8 : 4; Sound.play('slam'); Input.rumble(180, 1);
+      for (let l = 0; l < 3; l++) fx('wave', { x: h.x, y: 0, z: l, life: 30, r: W });
+      for (let i = 0; i < 12; i++) burst(G.cam + rand(0, W), rand(20, 200), pick([0, 1, 2]), 2, ['#a5532a', '#d98a3f', '#6b2c18', '#6fcf4a'], 10);
+      for (const f of G.foes) if (f.state !== 'dead' && Math.abs(f.x - G.cam - W / 2) < W / 2 + 40) strike(f, { dmg: last ? 34 : 12, launch: last ? [10, 11] : [0, 8], power: 3, stop: last ? 10 : 3 }, Math.sign(f.x - h.x) || 1, h.x, true);
+      G.shots.forEach(s => { if (s.foe) s.life = 0; });
+    }
+  }
+  // 接下一招
+  const b = h.buf?.a;
+  if (b && h.state === 'atk' && h.move !== 'ult') {
+    if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch'; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
+    else if (t >= m.next || ((b === 'magic' || b === 'ult') && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
+  }
+  if (h.state === 'atk' && t >= m.dur) { if (h.y > 0) h.airUsed = true; setState(h, 'free'); h.running = false; }
+}
+
+function overlap(a, box, b) {
+  const s = laneScale(a.z), x0 = a.x + (a.face > 0 ? box[0] : -box[1]) * s, x1 = a.x + (a.face > 0 ? box[1] : -box[0]) * s;
+  return x1 > b.x - b.w / 2 && x0 < b.x + b.w / 2 && a.y + box[3] > b.y && a.y + box[2] < b.y + b.h;
+}
+
+/* ───── 打中敵人 ───── */
+function strike(f, m, dir, fromX, ult) {
+  if (f.state === 'dead' || f.state === 'getup' || f.state === 'enter' && f.t < 0 || (f.state === 'down' && !ult)) return false;
+  const h = G.hero;
+  G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo);
+  const dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (G.combo - 1) * .025) * (f.state === 'dizzy' ? 1.4 : 1)));
+  f.hp -= dmg; f.flash = 5; h.landed = true;
+  if (!ult) h.mp = Math.min(100, h.mp + 2.6);
+  const big = m.stop > 7, hx = (f.x * 2 + (fromX + dir * 60)) / 3, hy = f.y + f.h * .55;
+  hitFx(hx, hy, f.z, big);
+  fx('num', { s: dmg, x: f.x + rand(-14, 14), y: f.y + f.h + 6, z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big });
+  G.stop = Math.max(G.stop, m.stop); if (big) { shake(m.stop * .7); Input.rumble(120, .8); } else Input.rumble(50, .35);
+  Sound.play(big ? 'hitBig' : 'hit');
+  const dead = f.hp <= 0, air = f.y > 0 || f.state === 'air';
+  if (dead) {
+    G.stat.ko++;
+    if (f.kind === 'boss') { G.slow = 90; G.flash = 10; G.foes.forEach(o => { if (o !== f && o.hp > 0) { o.hp = 0; launch(o, Math.sign(o.x - f.x) * 6, 9); } }); }
+    launch(f, dir * Math.max(6, Math.abs(m.launch?.[0] || 0)), Math.max(8, m.launch?.[1] || 0)); if (m.launch?.[1] < 0) f.vy = m.launch[1];
+    f.bowl = 1;
+    return true;
+  }
+  if (f.d.armor && f.state !== 'dizzy' && !air) {      // 榴槤有霸體：重招累積夠了才會倒
+    f.armorHp += dmg * ((m.power || 0) >= 2 ? 1.6 : .7);
+    if (f.armorHp < (f.kind === 'boss' ? 130 : 48)) { if (!big) Sound.play('clang'); if (!['windup', 'attack'].includes(f.state)) f.vx = dir * 1.5; return true; }
+    f.armorHp = 0; makeDizzy(f); return true;
+  }
+  if (f.kind === 'boss') { f.vx = dir * 2; return true; }
+  if (m.launch) { launch(f, dir * m.launch[0], m.launch[1] > 0 ? Math.max(3, m.launch[1] - f.juggle * .5) : m.launch[1]); f.bowl = m.bowl; if (m.launch[1] > 12) did('launch'); }
+  else if (air) { setState(f, 'air'); f.vy = Math.max(1.5, 4.6 - f.juggle * .35); f.vx = dir * 1.6; f.juggle++; if (h.y > 0) h.vy = Math.max(h.vy, 2.4); }
+  else { setState(f, 'hurt'); f.vx = dir * (m.kb || 3); f.stun = 24; }
+  f.atk = null;
+  return true;
+}
+function launch(f, vx, vy) { setState(f, 'air'); f.vx = vx; f.vy = vy; if (f.y <= 0) f.y = 1; f.juggle++; f.spin = f.face * vx > 0 ? -1 : 1; f.hitOthers = new Set(); f.bounces = 0; f.atk = null; f.windup = 0; }
+function makeDizzy(f) { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word', { s: '暈頭轉向！', x: f.x, y: f.h + 40, z: f.z, vy: .5, life: 46, color: '#ffe66b' }); Sound.play('parry'); }
+
+/* ───── 打中主角 ───── */
+function hurtHero(dmg, dir, src, heavy, guardable = true) {
+  const h = G.hero;
+  if (h.inv > 0 || G.mode !== 'play' || ['down', 'getup', 'dead', 'air'].includes(h.state)) return false;
+  if (h.state === 'guard' && guardable && dir === -h.face) {
+    did('guard');
+    if (h.t <= 11) {                              // 剛按下就被打到：彈開
+      G.stop = 12; h.mp = Math.min(100, h.mp + 14); h.inv = 24; Sound.play('parry'); Input.rumble(90, .6);
+      hitFx(h.x + h.face * 50, 60, h.z, true, '#a8f0ff'); fx('word', { s: '完美防禦！', x: h.x, y: 130, z: h.z, vy: .7, life: 46, color: '#a8f0ff' });
+      if (src?.d) makeDizzy(src);
+      return 'parry';
+    }
+    h.vx = dir * (heavy ? 9 : 5); h.hp = Math.max(1, h.hp - Math.ceil(dmg * .1)); h.inv = 8; G.stop = 4; Sound.play('clang'); burst(h.x + h.face * 46, 60, h.z, 6, ['#fff', '#a8f0ff'], 5);
+    return 'guard';
+  }
+  h.hp = Math.max(0, h.hp - dmg); G.stat.taken += dmg; h.hurtN++; h.hurtCool = 70; h.buf = null; h.running = false; h.gliding = false;
+  hitFx(h.x, h.y + 55, h.z, heavy, '#ff9a8a'); burst(h.x, h.y + 60, h.z, 6, ['#a5532a', '#ffe0a0'], 6);
+  Sound.play('hurt'); G.stop = heavy ? 9 : 6; shake(heavy ? 11 : 6); Input.rumble(200, heavy ? 1 : .6);
+  if (heavy || h.hp <= 0 || h.hurtN >= 3 || h.y > 0) { setState(h, 'air'); h.vx = dir * 5; h.vy = 8; h.y = Math.max(h.y, 1); h.face = -dir; h.bounced = false; h.hurtN = 0; }
+  else { setState(h, 'hurt'); h.vx = dir * 4; h.inv = 14; }
+  return 'hit';
+}
+
+/* ───── 敵人 ───── */
+const busy = f => f.state === 'windup' || f.state === 'attack';
+function stepFoe(f) {
+  const h = G.hero, d = f.d, dx = h.x - f.x, dist = Math.abs(dx), [L, R] = bounds();
+  f.t++; f.age++; if (f.flash > 0) f.flash--;
+  if (f.cool > 0) f.cool--; if (f.laneCool > 0) f.laneCool--;
+  const same = f.lane === h.lane, alive = G.mode === 'play';
+  switch (f.state) {
+    case 'enter':
+      if (f.t > 0) { f.face = Math.sign(dx) || 1; f.vx = f.face * d.spd * 1.5; if (f.x > L + 40 && f.x < R - 40) setState(f, 'move'); }
+      break;
+    case 'move': {
+      f.face = dx > 0 ? 1 : -1;
+      let v = 0;
+      if (alive) {
+        const want = f.kind === 'chili' ? clamp(dist, 230, 420) : same ? d.range * .72 : 130 + f.slot * 50;
+        if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
+        if (!same && f.laneCool <= 0 && dist < 520) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
+        const crowd = G.foes.filter(o => o !== f && busy(o)).length;
+        if (f.cool <= 0 && crowd < 2 && f.x > L && f.x < R) tryAttack(f, dist, same);
+        for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
+      }
+      if (f.state === 'move') f.vx = lerp(f.vx, v, .15);
+      break;
+    }
+    case 'windup':
+      f.vx *= .8;
+      if (f.t === f.windup - 14) { fx('word', { s: '！', x: f.x, y: f.h * (f.kind === 'boss' ? 1.1 : 1) + 24, z: f.z, life: 16, color: '#ff5a4a', size: 34 }); Sound.play('warn'); }
+      if (f.t >= f.windup) { setState(f, 'attack'); f.hit = false; beginAttack(f); }
+      break;
+    case 'attack': runAttack(f, dx, L, R); break;
+    case 'recover': f.vx *= .8; if (f.t > d.rec) { setState(f, 'move'); f.cool = rand(...d.cool); f.atk = null; } break;
+    case 'hurt': f.vx *= .86; if (f.t > f.stun) { setState(f, 'move'); f.cool = Math.max(f.cool, 20); } break;
+    case 'dizzy': f.vx *= .8; if (f.t > (f.kind === 'boss' ? 120 : 110)) { setState(f, 'move'); f.cool = 10; f.armorHp = 0; } break;
+    case 'air': stepLaunched(f, L, R); break;
+    case 'down': f.vx *= .8; if (f.t > 30) setState(f, 'getup'); break;
+    case 'getup': if (f.t > 20) { setState(f, 'move'); f.juggle = 0; f.cool = rand(20, 50); } break;
+    case 'dead': f.vx *= .85; if (f.t > (f.kind === 'boss' ? 70 : 22)) { f.gone = true; Sound.play('pop'); fx('puff', { x: f.x, y: 30, z: f.z, r: 46, life: 22 }); burst(f.x, 40, f.z, 16, ['#fff', '#ffe08a', f.kind === 'chili' ? '#ee2f2a' : '#b9c7da'], 8); drop(f); } break;
+  }
+  f.x += f.vx;
+  if (f.y > 0 && f.state !== 'air') { f.vy -= GRAV; f.y = Math.max(0, f.y + f.vy); }
+  if (f.state !== 'enter') f.x = clamp(f.x, L - 10, R + 10);
+  f.z += clamp(f.lane - f.z, -.1, .1);
+}
+
+function tryAttack(f, dist, same) {
+  const begin = (atk, wind) => { f.atk = atk; f.windup = wind; setState(f, 'windup'); };
+  if (f.kind === 'spoon' && same && dist < f.d.range) begin('bonk', f.d.wind);
+  if (f.kind === 'chili' && same && dist > 90) begin('fire', f.d.wind);
+  else if (f.kind === 'chili' && same) f.cool = 12;
+  if (f.kind === 'durian' && same) { if (dist < f.d.range) begin('slam', f.d.wind); else if (dist > 240 && Math.random() < .03) begin('roll', 46); }
+  if (f.kind === 'boss') {
+    const low = f.hp < f.hpMax * .5;
+    if (low && !f.summon) { f.summon = true; spawn('spoon', 0, 1); spawn('chili', 2, -1, 30); fx('word', { s: '小的們，上！', x: f.x, y: 200, z: f.z, vy: .3, life: 80, color: '#ffce3a' }); }
+    if (same && dist < f.d.range) begin('slam', low ? 32 : f.d.wind);
+    else if (same && dist > 260 && Math.random() < .06) begin('roll', low ? 38 : 50);
+    else if (Math.random() < (low ? .022 : .012)) begin('jump', 34);
+  }
+}
+function beginAttack(f) {
+  const h = G.hero;
+  if (f.atk === 'roll') { f.vx = f.face * (f.kind === 'boss' ? 9.5 : 8); Sound.play('swingBig'); }
+  else if (f.atk === 'jump') { f.vy = 15; f.y = 1; f.lane = h.lane; f.tx = h.x; Sound.play('jump'); }
+  else if (f.atk === 'fire') { Sound.play('fire'); }
+  else { f.vx = f.face * 3; Sound.play('swing'); }
+}
+function runAttack(f, dx, L, R) {
+  const h = G.hero, d = f.d, near = Math.abs(f.z - h.z) < .5;
+  if (f.atk === 'roll') {
+    if (f.t % 4 === 0) fx('puff', { x: f.x - f.face * 40, y: 6, z: f.z, r: 14, life: 14 });
+    if (!f.hit && near && overlap(f, [-10, d.w * .62, 0, d.h], h)) { const r = hurtHero(d.dmg, f.face, f, true); if (r) f.hit = true; if (r === 'parry') return; }
+    if (f.x <= L + 6 && f.vx < 0 || f.x >= R - 6 && f.vx > 0) { shake(12); Sound.play('slam'); makeDizzy(f); }      // 撞牆會暈
+    else if (f.t > 130) setState(f, 'recover');
+    return;
+  }
+  if (f.atk === 'jump') {
+    f.vx = (f.tx - f.x) * .09;
+    if (f.y <= 0 && f.t > 4) {
+      f.y = 0; f.vx = 0; shake(16); Sound.play('slam'); Input.rumble(200, .8);
+      for (const l of [-1, 0, 1]) if (LANE_Y[f.lane + l]) fx('ring', { x: f.x, y: 2, z: f.lane + l, r: 170, life: 22, flat: 1, color: '#ffd98a' });
+      if (Math.abs(f.lane - h.z) < 1.4 && Math.abs(dx) < 165 && h.y < 26) hurtHero(d.dmg, Math.sign(dx) || 1, f, true, Math.abs(dx) > 40);
+      if (f.state === 'attack') setState(f, 'recover');
+    }
+    return;
+  }
+  f.vx *= .84;
+  if (f.atk === 'fire') { if (f.t === 4) G.shots.push({ kind: 'fire', foe: true, src: f, x: f.x + f.face * 34, y: 30, z: f.lane, w: 34, h: 32, vx: f.face * 6, dmg: d.dmg, life: 160, age: 0, hits: new Set() }); }
+  else if (!f.hit && f.t >= d.act[0] && f.t <= d.act[1]) {
+    if (f.atk === 'slam' && f.t === d.act[0]) { shake(8); Sound.play('slam'); fx('ring', { x: f.x + f.face * 70, y: 2, z: f.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); }
+    if (near && overlap(f, d.box, h)) { const r = hurtHero(d.dmg, f.face, f, f.atk === 'slam'); if (r) f.hit = true; if (r === 'parry') return; }
+  }
+  if (f.t > d.act[1] + 6) setState(f, 'recover');
+}
+
+function stepLaunched(f, L, R) {
+  f.vy -= GRAV * (.92 + f.juggle * .035); f.y += f.vy;
+  if ((f.x < L && f.vx < 0) || (f.x > R && f.vx > 0)) {
+    if (Math.abs(f.vx) > 5) { f.vy = 7; hitFx(f.x, f.y + 40, f.z, true); shake(8); Sound.play('hitBig'); f.hp > 0 && (f.hp = Math.max(1, f.hp - 5)); }
+    f.vx *= -.45;
+  }
+  if (f.bowl && Math.abs(f.vx) > 5) for (const o of G.foes) if (o !== f && o.hp > 0 && !['air', 'down', 'getup', 'enter'].includes(o.state) && Math.abs(o.z - f.z) < .55 && !f.hitOthers.has(o.id) && Math.abs(o.x - f.x) < (o.w + f.w) / 2 && f.y < o.h) {
+    f.hitOthers.add(o.id);
+    strike(o, { dmg: 10, launch: [Math.abs(f.vx) * .7, 7], power: 2, stop: 7, bowl: 1 }, Math.sign(f.vx), f.x);
+    fx('word', { s: '保齡球！', x: o.x, y: 130, z: o.z, vy: .7, life: 40, color: '#ffce3a' });
+  }
+  if (f.y <= 0) {
+    const v = f.vy; f.y = 0;
+    fx('puff', { x: f.x, y: 4, z: f.z, r: 20, life: 16 });
+    if (v < -9 && f.bounces < 1) { f.bounces++; f.y = 1; f.vy = Math.min(9, -v * .5); f.vx *= .7; shake(v < -14 ? 9 : 3); Sound.play(v < -14 ? 'hitBig' : 'land'); return; }
+    Sound.play('land'); f.vy = 0; setState(f, f.hp > 0 ? 'down' : 'dead');
+  }
+}
+
+/* ───── 飛行道具、補給 ───── */
+function stepShot(s) {
+  s.age++; s.life--; s.x += s.vx;
+  if (s.kind === 'leaf' && s.age % 3 === 0) burst(s.x, s.y + 20, s.z, 1, ['#6fcf4a', '#a5e67a'], 2, { leaf: 1 });
+  if (s.kind === 'fire' && s.age % 2 === 0) fx('dot', { x: s.x, y: s.y + 16 + rand(-6, 6), z: s.z, r: rand(4, 9), color: pick(['#ffb13b', '#ff6a2a', '#ffe08a']), life: 14, vx: -s.vx * .1, vy: .6 });
+  if (s.x < G.cam - 80 || s.x > G.cam + W + 80) { s.life = 0; return; }
+  const h = G.hero;
+  if (s.foe) {
+    if (Math.abs(s.z - h.z) < .45 && Math.abs(s.x - h.x) < (s.w + h.w) / 2 && s.y < h.y + h.h && s.y + s.h > h.y) {
+      const r = hurtHero(s.dmg, Math.sign(s.vx), null, false);
+      if (r === 'parry') { s.foe = false; s.vx *= -2; s.dmg = 20; s.hits = new Set(); s.life = 120; } else if (r) { s.life = 0; burst(s.x, s.y + 16, s.z, 10, ['#ffb13b', '#ff6a2a'], 6); }
+    }
+    return;
+  }
+  for (const f of G.foes) if (!s.hits.has(f.id) && Math.abs(f.z - s.z) < .55 && Math.abs(f.x - s.x) < (f.w + s.w) / 2 && f.y < s.y + s.h && f.y + f.h > s.y) {
+    if (strike(f, s.kind === 'fire' ? { dmg: s.dmg, launch: [7, 7], power: 2, stop: 8 } : { dmg: s.dmg, kb: 5, power: 1, stop: 4 }, Math.sign(s.vx), s.x - Math.sign(s.vx) * 60)) { s.hits.add(f.id); if (s.kind === 'fire') s.life = 0; }
+  }
+}
+function drop(f) {
+  const kind = f.kind === 'durian' ? 'pudding' : Math.random() < .3 ? (Math.random() < .5 ? 'pudding' : 'herb') : null;
+  if (kind && f.kind !== 'boss') G.items.push({ kind, x: f.x, y: 20, vy: 7, z: f.lane, life: 900, age: 0 });
+}
+function stepItem(s) {
+  const h = G.hero;
+  s.age++; s.life--; s.vy -= .5; s.y += s.vy; if (s.y < 0) { s.y = 0; s.vy *= -.4; }
+  if (s.age > 15 && Math.abs(h.z - s.z) < .5 && Math.abs(h.x - s.x) < 56 && h.y < 60 && h.hp > 0) {
+    s.life = 0; Sound.play('item');
+    if (s.kind === 'pudding') h.hp = Math.min(h.hpMax, h.hp + 25); else h.mp = Math.min(100, h.mp + 35);
+    fx('word', { s: s.kind === 'pudding' ? '體力 +25' : '魔力 +35', x: h.x, y: 120, z: h.z, vy: .8, life: 40, color: s.kind === 'pudding' ? '#ffd98a' : '#9df07a' });
+  }
+}

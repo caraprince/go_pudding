@@ -1,1 +1,47 @@
-# go_pudding
+# Go!! Pudding!!
+
+香菜布丁的橫向捲軸動作遊戲試玩版：一個主角、一個夜市關卡、三種敵人和一個頭目。支援手把、鍵盤和觸控。
+
+用瀏覽器打開 `index.html` 就能玩，不需要網路。
+
+## 預設操作
+
+| 動作 | 鍵盤 | Xbox 手把 | PS 手把 |
+|---|---|---|---|
+| 移動（快速兩下奔跑） | ← → 或 A D | 左搖桿、十字鍵 | 左搖桿、十字鍵 |
+| 切換戰線 | ↑ ↓、W S 或 Q E | 上下、LB RB | 上下、L1 R1 |
+| 輕攻擊 | J | X | □ |
+| 重攻擊 | K | Y | △ |
+| 跳躍 | 空白鍵 | A | ✕ |
+| 香菜魔法 | L | B | ○ |
+| 防禦 | I | LT | L2 |
+| 焦糖大爆發 | U | RT | R2 |
+| 暫停 | P 或 Esc | Menu | Options |
+
+招式表在遊戲的「操作說明」，按鍵可以在「按鍵設定」更改。
+
+## 修改
+
+原始檔在 `src/`，不要直接改 `index.html`。改好後執行（只需要 Python）：
+
+```powershell
+python src/build.py
+```
+
+| 檔案 | 內容 |
+|---|---|
+| `src/js/game.js` | 戰鬥規則。最上面的 `HERO`、`MOVES`、`FOES`、`ZONES` 是主角、招式、敵人和關卡的數值 |
+| `src/js/art.js` | 主角動作、敵人、夜市背景 |
+| `src/js/ui.js` | 場景、狀態列、選單 |
+| `src/js/input.js` | 手把、鍵盤、觸控 |
+| `src/js/audio.js` | 即時合成的音效和音樂 |
+| `src/js/core.js`、`src/js/main.js` | 共用工具、主迴圈 |
+| `src/art/香菜布丁.png` | 主角原圖 |
+| `src/art/make_sprites.py` | 把原圖拆成身體、香菜、牌子三層。換圖時才要重跑，需要 Pillow 和 numpy |
+| `src/blogger-embed.html` | 嵌進 Blogger 的程式碼，放上 GitHub Pages 後才能用 |
+
+## 授權
+
+Copyright 2026 caraprince
+
+本專案的程式碼、文字和圖形（包含香菜布丁角色圖）採 [Apache License 2.0](LICENSE) 授權，著作權聲明見 [NOTICE](NOTICE)。沒有使用第三方程式庫或音檔。

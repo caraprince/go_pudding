@@ -1,0 +1,8 @@
+/* Copyright 2026 caraprince
+   SPDX-License-Identifier: Apache-2.0 */
+html, body { margin: 0; height: 100%; background: #120a1c; overflow: hidden; overscroll-behavior: none; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #e8d6e6; }
+canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#load { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; }
+#turn { display: none; margin: 20px; font-size: 16px; }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: block; } }
