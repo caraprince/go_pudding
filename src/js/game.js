@@ -8,11 +8,12 @@ const GRAV = .62;
 const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
-   launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人 */
+   launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
+   sweep 分段的攻擊範圍 [開始, 結束, box]，給轉圈的招式用；trail 沿著香菜畫出軌跡 */
 const MOVES = {
-  l1: { dur: 20, act: [4, 8], box: [0, 98, 0, 100], dmg: 6, kb: 3, stop: 4, next: 10, push: 2.6, snd: 'swing', arc: [6, 48, 96, -.9, .5] },
-  l2: { dur: 22, act: [5, 9], box: [0, 104, 0, 120], dmg: 6, kb: 3, stop: 4, next: 12, push: 3, snd: 'swing', arc: [6, 50, 106, -1.2, .5] },
-  l3: { dur: 26, act: [6, 13], box: [-80, 108, 0, 105], dmg: 8, kb: 3.4, stop: 5, next: 15, push: 3.2, snd: 'swing', arc: [2, 50, 108, -1.9, .5] },
+  l1: { dur: 24, act: [6, 10], box: [0, 108, 0, 135], dmg: 6, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
+  l2: { dur: 24, act: [6, 9], box: [0, 142, 0, 95], dmg: 6, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
+  l3: { dur: 34, act: [6, 19], box: [-118, 118, 0, 105], sweep: [[6, 9, [0, 118, 0, 105]], [10, 14, [-118, 0, 0, 105]], [15, 19, [0, 118, 0, 105]]], dmg: 5, kb: 2.4, rehit: 6, stop: 4, next: 20, push: 3, snd: 'swing', trail: 1 },
   launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
   h: { dur: 38, act: [13, 18], box: [0, 118, 0, 125], dmg: 17, launch: [6.5, 7], power: 2, stop: 10, next: 30, push: 4, snd: 'swingBig', arc: [8, 52, 120, -1.4, .5], thud: 16 },
   finish: { dur: 44, act: [15, 20], box: [-10, 130, 0, 130], dmg: 22, launch: [15, 7], power: 3, bowl: 1, stop: 15, next: 38, push: 6, snd: 'swingBig', arc: [8, 58, 146, -1.4, .4] },
@@ -202,7 +203,7 @@ function startMove(h, name, dir) {
   if (name === 'finish') did('finish');
   if (name === 'magic') did('magic');
   if (name === 'copter') { h.vy = 3; did('magic'); }
-  if (!m.arc) Sound.play(m.snd);
+  if (!m.arc && !m.trail) Sound.play(m.snd);
   return true;
 }
 
@@ -323,14 +324,16 @@ function stepAttack(h, dir) {
   else if (h.y <= 0) h.vx = t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
   else h.vx = lerp(h.vx, dir * 3, h.move === 'copter' ? .1 : .04);
 
+  if (m.trail && (m.sweep ? m.sweep.some(w => w[0] === t) : t === m.act[0])) Sound.play(m.snd);
   if (t === m.act[0] && m.arc) { Sound.play(m.snd); fx('arc', { follow: h, x: 0, y: 0, z: h.z, face: h.face, arc: m.arc, rev: m.rev, life: 11, big: m.stop > 7 }); }
   if (m.thud && t === m.thud) { shake(6); fx('ring', { x: h.x + h.face * 70, y: 2, z: h.z, r: 60, life: 16, flat: 1, color: '#ffd98a' }); Sound.play('land'); }
   if (m.arc && (t === m.act[0] - 1 || t === m.act[0] + 1)) fx('ghost', { x: h.x, y: h.y, z: h.z, life: 8, flat: 1, e: { ...h } });      // 甩出去的殘影
-  if (m.arc && h.y <= 0 && t === m.act[0]) fx('puff', { x: h.x - h.face * 26, y: 4, z: h.z, r: 11, life: 14, vx: -h.face });
-  if (t >= m.act[0] && t <= m.act[1]) {
+  if ((m.arc || m.trail) && h.y <= 0 && t === m.act[0]) fx('puff', { x: h.x - h.face * 26, y: 4, z: h.z, r: 11, life: 14, vx: -h.face });
+  const box = m.sweep ? m.sweep.find(w => t >= w[0] && t <= w[1])?.[2] : m.box;
+  if (box && t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
-    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, m.box, f)) if (strike(f, m, h.face, h.x)) h.hits.set(f.id, t);
-    for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, m.box, s)) {      // 把火球打回去
+    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, m, h.face, h.x)) h.hits.set(f.id, t);
+    for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, box, s)) {      // 把火球打回去
       s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e'); G.fx.push({ type: 'word', s: '打回去！', x: h.x, y: 130, z: h.z, vx: 0, vy: .8, t: 0, life: 40, color: '#ffd23e' });
     }
   }

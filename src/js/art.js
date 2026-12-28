@@ -6,13 +6,13 @@
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
 // bx by br 身體位移和旋轉（1.57 是往前倒平）；qx qy 壓扁拉長；lr 香菜相對身體的方向；ln 香菜沿著自己的方向伸長多少（中間會長出莖）
-// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
 // 地面的招式都是：往後蓄力 → 拉長甩出去 → 打中時壓低 → 彈回來多晃一下。甩到底的時間要對上 MOVES 的 act，打中停格時才好看
 const HERO_ANIM = {
-  l1: [[0, { bend: -.35, lr: -.4 }], [2, { bend: -.7, st: 1.08, lr: -.7, qx: 1.05 }], [4, { bend: 1.3, st: 1.5, lr: .1, ln: 6, ls: 1.4 }], [10, { bend: 1.45, st: 1.32, lr: .5, ls: 1.35 }], [15, { bend: -.22, st: .95, lr: -.35, qx: 1.05 }], [20, {}]],
-  l2: [[0, { bend: .9, st: 1.15, lr: .3, ls: 1.2 }], [3, { bend: -1.15, st: 1.3, lr: -.6, ls: 1.35 }], [6, { bend: 1.5, st: 1.7, lr: .1, ln: 8, ls: 1.55 }], [13, { bend: 1.65, st: 1.4, lr: .5, ls: 1.4 }], [18, { bend: -.17, st: .94, lr: -.4, qx: 1.06 }], [22, {}]],
-  l3: [[0, { bend: .3, st: .9, qx: 1.08 }], [3, { bend: -1.65, st: 1.5, lr: -.4, ls: 1.5 }], [5, { bend: -.2, st: 1.85, lr: -.5, ln: 8, ls: 1.6 }], [7, { bend: 1.7, st: 1.7, lr: .1, ln: 8, ls: 1.65 }], [16, { bend: 1.8, st: 1.4, lr: .5, ls: 1.45 }], [22, { bend: -.18, st: .93, lr: -.4, qx: 1.07 }], [26, {}]],
+  l1: [[0, { bend: -.4, st: 1.05 }], [2.5, { bend: -1.25, st: 1.4, lr: -.6, ls: 1.3 }], [5, { bend: 2.1, st: 1.85, lr: .1, ln: 10, ls: 1.5 }], [9, { bend: 2.3, st: 1.6, lr: .5, ln: 4, ls: 1.45 }], [15, { bend: -.2, st: .93, lr: -.4, qx: 1.06 }], [19, { bend: .08, st: 1.03, lr: .15 }], [24, {}]],
+  l2: [[0, { bend: .5, low: .5 }], [3, { bend: -.45, st: .86, low: .3, lr: -.8, qx: 1.1, ls: 1.2 }], [4, { bend: 1.1, st: 1.1, low: 1, lr: -.4, ls: 1.35 }], [6, { bend: 1.55, st: 2.7, low: 1, wave: .45, ln: 14, ls: 1.5 }], [8, { bend: 1.55, st: 2.7, low: 1, wave: .15, lr: .1, ln: 18, ls: 1.5 }], [10, { bend: 1.35, st: 1.75, low: 1, wave: .25, lr: -.5, ln: 6, ls: 1.35 }], [12, { bend: .5, st: 1.02, low: .6, wave: .2, lr: -.9, ls: 1.2 }], [15, { bend: -.35, st: .94, lr: -.6, qx: 1.06 }], [19, { bend: .12, st: 1.05, lr: .3 }], [24, {}]],
+  l3: [[0, { bend: .3, st: .92, qx: 1.08 }], [3, { bend: 1, st: 1.25, lr: -.3, ls: 1.3 }], [6, { bend: 1.45, st: 1.9, ln: 8, ls: 1.6 }], [15, { bend: 1.5, st: 2, lr: .1, ln: 10, ls: 1.65 }], [20, { bend: 1.7, st: 1.45, lr: .5, ls: 1.45 }], [26, { bend: -.18, st: .93, lr: -.4, qx: 1.07 }], [30, { bend: .08, st: 1.03, lr: .15 }], [34, {}]],
   launch: [[0, { bend: .8, st: .95 }], [5, { bend: 1.6, st: 1.15, lr: .4, ls: 1.35, qx: 1.08 }], [7, { bend: .9, st: 1.7, lr: .5, ln: 8, ls: 1.7 }], [9, { bend: -.3, st: 2.15, lr: -.05, ln: 12, ls: 1.85 }], [17, { bend: -.75, st: 1.6, lr: -.5, ls: 1.5 }], [24, { bend: .15, st: .86, lr: .4, qx: 1.12 }], [29, { bend: -.1, st: 1.06, lr: -.2 }], [34, {}]],
   h: [[0, { bend: -.2 }], [9, { bend: -1.45, st: 1.4, lr: -.5, ls: 1.6 }], [11, { bend: -1.7, st: 1.5, lr: -.7, ls: 1.8, qx: 1.05 }], [13, { bend: 1.65, st: 2, lr: .1, ln: 10, ls: 2 }], [18, { bend: 1.85, st: 1.6, lr: .4, ls: 1.9, qx: 1.08 }], [25, { bend: 1.5, st: 1.3, lr: .35, ls: 1.5 }], [31, { bend: -.2, st: .92, lr: -.45, qx: 1.08 }], [35, { bend: .12, st: 1.03, lr: .15 }], [38, {}]],
   finish: [[0, { bend: -.3 }], [11, { bend: -1.6, st: 1.55, lr: -.5, ls: 1.6 }], [13, { bend: -1.85, st: 1.7, lr: -.7, ls: 1.9, qx: 1.08 }], [15, { bend: 1.45, st: 2.5, lr: .1, ln: 12, ls: 2.25 }], [24, { bend: 1.7, st: 2, lr: .35, ln: 5, ls: 2 }], [31, { bend: 1.3, st: 1.35, lr: .3, ls: 1.5 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [40, { bend: .15, st: 1.04, lr: .2 }], [44, {}]],
@@ -26,9 +26,20 @@ const HERO_ANIM = {
   ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [82, { by: -78, ls: 2.8 }], [96, { qy: .8, qx: 1.15 }], [104, {}]]
 };
 
+// 鞭子：越靠近香菜的部分，動作晚越多格，甩動才會從底部一路傳到末端。whirl 是第三下轉圈的角度
+const WHIP = { l1: 3, l2: 1.2, l3: 3 };
+const whirl = t => t < 3 ? -.3 * t : Math.min(Math.PI * 2, -.9 + (t - 3) * .653);
+function whipPose(move, t) { const p = keyframes(POSE, HERO_ANIM[move], t); if (move === 'l3') p.spin = whirl(t); return p; }
+
 function heroPose(e) {
   const t = e.t, T = e.age;
   if (e.state === 'atk' && HERO_ANIM[e.move]) {
+    const lag = WHIP[e.move];
+    if (lag) {
+      const p = whipPose(e.move, t), end = whipPose(e.move, t - lag);
+      p.at = v => whipPose(e.move, t - lag * v); p.phase = t * 1.7; p.lr = end.lr; p.ln = end.ln; p.ls = end.ls;
+      return p;
+    }
     const p = keyframes(POSE, HERO_ANIM[e.move], t);
     if (e.move === 'ult' && t > 20 && t < 90) p.lr = Math.sin(t * .5) * .28;
     return p;
@@ -103,30 +114,37 @@ function heroFace(g, e) {          // 單位：原圖 4 倍座標，y 以原圖�
 
 /* 彎曲拉長：把身體切成一片片，沿著從底部長出來的曲線排上去。底部不動，臉的下面拉得最長、彎得最多 */
 const SPINE = 26, BODY_LOW = 13, BODY_TALL = 810;      // 片數；原圖座標裡身體的底部和高度
-let bodyMad = null;                                   // 攻擊時的身體加表情，畫好一次就重複用
-function madBody() {
-  if (bodyMad) return bodyMad;
-  const c = bodyMad = document.createElement('canvas'), g = c.getContext('2d');
+const bodyMad = [];                                   // 攻擊時的身體加表情，每個轉身角度畫好一次就重複用
+function madBody(spin = 0) {
+  const n = (Math.round(spin / Math.PI * 8) % 16 + 16) % 16;
+  if (bodyMad[n]) return bodyMad[n];
+  const c = bodyMad[n] = document.createElement('canvas'), g = c.getContext('2d'), a = .11 - n * Math.PI / 8, look = Math.cos(a);
   c.width = 470; c.height = 440;
   g.scale(.5, .5); g.translate(470, 797);
-  g.drawImage(IMG.body, -470, -797, 940, 880); heroFace(g, { state: 'atk', age: 0 });
+  g.drawImage(IMG.body, -470, -797, 940, 880);
+  g.globalCompositeOperation = 'source-atop';         // 臉轉到側面時不會超出身體
+  if (n) { g.translate(330 * Math.sin(a), 0); g.scale(look, 1); g.translate(-34, 0); }
+  if (look > .15) heroFace(g, { state: 'atk', age: 0 });
   return c;
 }
 function spine(p) {
   const pts = [], len = BODY_TALL * HK * p.qy / SPINE;
-  let x = 0, y = BODY_LOW * HK, a = 0;
+  let x = 0, y = BODY_LOW * HK, bend = 0;
   for (let i = 0; i <= SPINE; i++) {
     const u = i / SPINE, d = (u - .2) / .24, k = Math.max(.3, 1 + (p.st - 1) * (.5 + (Math.abs(d) < 1 ? 2 * Math.cos(d * Math.PI / 2) ** 2 : 0)));
-    const w = p.qx * lerp(1, k ** -.4, clamp(u / .28, 0, 1)), v = clamp((u - .12) / .5, 0, 1), most = len * k / (w * 70);
-    a += clamp(p.bend * v * v * (3 - 2 * v) - a, -most, most);                      // 彎得比身體寬度還急時內側會打結，超過的部分往上分攤
-    pts.push({ x, y, a, k, w });                                                    // 拉長的地方變細，貼地的底部維持原寬
-    x += Math.sin(a) * len * k; y -= Math.cos(a) * len * k;
+    const q = p.at ? p.at(u) : p, w = p.qx * lerp(1, k ** -.4, clamp(u / .28, 0, 1));
+    const v = clamp((u - lerp(.12, .04, p.low)) / lerp(.5, .32, p.low), 0, 1), most = len * k / (w * lerp(70, 52, p.low));
+    bend += clamp(q.bend * v * v * (3 - 2 * v) - bend, -most, most);                // 彎得比身體寬度還急時內側會打結，超過的部分往上分攤
+    // 轉圈時把彎曲的方向投影到畫面上：轉向鏡頭會往下、變短，轉到背後會往上
+    const sx = Math.sin(bend) * Math.cos(q.spin), sy = Math.max(.3, Math.cos(bend) - .3 * Math.sin(bend) * Math.sin(q.spin)), a = q.spin ? Math.atan2(sx, sy) : bend + (p.wave && p.wave * Math.sin(v * 7 - p.phase) * v), near = q.spin ? clamp(Math.hypot(sx, sy), .4, 1) : 1;
+    pts.push({ x, y, a, k, w, back: Math.sin(bend) * Math.sin(q.spin) < -.25 });     // 拉長的地方變細，貼地的底部維持原寬
+    x += Math.sin(a) * len * k * near; y -= Math.cos(a) * len * k * near;
   }
   return pts;
 }
-function drawBent(g, pts, flip) {
+function drawBent(g, pts, flip, spin) {
   // 每一片分左右兩塊、每塊兩個三角形，用斜切變形貼圖，相鄰的邊會剛好對齊
-  const img = madBody(), rows = BODY_TALL / 2 / SPINE, low = (797 + BODY_LOW) / 2, half = 235, side = half * 2 * HK * flip;
+  const img = madBody(spin), rows = BODY_TALL / 2 / SPINE, low = (797 + BODY_LOW) / 2, half = 235, side = half * 2 * HK * flip;
   const at = (i, c) => { const q = pts[clamp(i, 0, SPINE)], out = i < 0 ? 6 * HK : i > SPINE ? -6 * HK : 0, d = c * side * q.w; return [q.x + Math.cos(q.a) * d - Math.sin(q.a) * out, q.y + Math.sin(q.a) * d + Math.cos(q.a) * out]; };
   const E = 1.5;                                 // 每塊多畫一點，蓋住接縫
   const tri = (uv, ps, clip) => {
@@ -148,40 +166,65 @@ function drawBent(g, pts, flip) {
   }
 }
 
+// 香菜的位置：頭頂跟著身體旋轉、彎曲、壓扁，甩出去時用莖連著。ax ay 是頭頂，x y 是香菜，tip 是頭頂朝的方向
+function leafSpot(p, bent, flip) {
+  let hx = -18 * HK * p.qx * flip, hy = -702 * HK * p.qy, tip = p.br, back = false;
+  if (bent) { const q = bent[Math.round(SPINE * (BODY_LOW + 702) / BODY_TALL)]; hx = q.x + Math.cos(q.a) * -18 * HK * flip; hy = q.y + Math.sin(q.a) * -18 * HK * flip; tip += q.a; back = q.back; }
+  const c = Math.cos(p.br), n = Math.sin(p.br), ax = hx * c - (hy + 44) * n, ay = hx * n + (hy + 44) * c - 44, dir = tip + p.lr * .6;
+  return { ax, ay, x: ax + p.lx + Math.sin(dir) * p.ln, y: ay + p.ly - Math.cos(dir) * p.ln, tip, back };
+}
+function drawLeaf(g, p, l, lf) {
+  const { ax, ay, x, y, tip } = l, dx = x - ax, dy = y - ay, far = Math.hypot(dx, dy);
+  if (far > 5) {
+    const up = Math.min(34, far * .6);
+    g.lineCap = 'round';
+    for (const [w, col] of [[9.5, '#0d3f16'], [5.5, '#3fa232'], [1.8, '#93d95a']]) {
+      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + Math.sin(tip) * up + dx * .45, ay - Math.cos(tip) * up + Math.min(0, dy) * .4, x, y);
+      g.lineWidth = w; g.strokeStyle = col; g.stroke();
+    }
+  }
+  g.save(); g.translate(x, y); g.rotate(tip + p.lr);
+  g.scale(HK * p.ls * p.qx * lf, HK * p.ls * p.qy);
+  g.drawImage(IMG.leaves, -222, -315, 480, 370);
+  g.restore();
+}
+// 鞭子的軌跡：把香菜前幾格的位置連成一條越後面越細的帶子
+function drawTrail(g, e) {
+  const [from, to] = MOVES[e.move].act, pts = [];
+  if (e.t < from - 2 || e.t > to + 4) return;
+  for (let t = e.t; t >= Math.max(1, e.t - 6); t -= .35) {
+    const p = heroPose({ ...e, t }), l = leafSpot(p, spine(p), 1), r = 26 * p.ls * .6;
+    pts.push([l.x + Math.sin(l.tip + p.lr) * r, l.y - Math.cos(l.tip + p.lr) * r]);
+  }
+  const edge = side => pts.map(([x, y], i) => {
+    const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(x1 - x0, y1 - y0) || 1, r = side * 15 * (1 - i / (pts.length - 1));
+    return [x - (y1 - y0) / d * r, y + (x1 - x0) / d * r];
+  });
+  const tail = pts[pts.length - 1], c = g.createLinearGradient(...pts[0], ...tail);
+  c.addColorStop(0, 'rgba(216,250,170,.75)'); c.addColorStop(1, 'rgba(201,245,154,.15)');
+  g.save(); g.globalAlpha *= clamp((to + 4 - e.t) / 4, 0, 1); g.fillStyle = c; g.beginPath();
+  for (const q of [...edge(1), ...edge(-1).reverse()]) g.lineTo(...q);
+  g.closePath(); g.fill(); g.restore();
+}
+
 function drawHero(g, e) {
   const p = heroPose(e), min = v => Math.abs(v) < .35 ? (v < 0 ? -.35 : .35) : v;      // 轉身時不要扁成一條線
-  const flip = min(p.flip);
+  const flip = min(p.flip), bent = p.bend || p.st !== 1 || p.at ? spine(p) : null, leaf = leafSpot(p, bent, flip);
   g.save();
   g.scale(e.face, 1);
   g.translate(p.bx, p.by);
+  if (p.at) drawTrail(g, e);
+  if (leaf.back) drawLeaf(g, p, leaf, min(p.lf));
   g.save();
   g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
-  const bent = p.bend || p.st !== 1 ? spine(p) : null;
-  if (bent) drawBent(g, bent, flip);
+  if (bent) drawBent(g, bent, flip, p.at ? p.at(.4).spin : 0);
   else {
     g.scale(p.qx * flip * HK, p.qy * HK);
     g.drawImage(IMG.body, -470, -797, 940, 880);
     if (flip > 0) heroFace(g, e);
   }
   g.restore();
-
-  // 香菜：頭頂的位置跟著身體旋轉、彎曲、壓扁，甩出去時用莖連著
-  let hx = -18 * HK * p.qx * flip, hy = -702 * HK * p.qy, tip = p.br;
-  if (bent) { const q = bent[Math.round(SPINE * (BODY_LOW + 702) / BODY_TALL)]; hx = q.x + Math.cos(q.a) * -18 * HK * flip; hy = q.y + Math.sin(q.a) * -18 * HK * flip; tip += q.a; }
-  const c = Math.cos(p.br), n = Math.sin(p.br), s = Math.sin(tip), up0 = Math.cos(tip);
-  const ax = hx * c - (hy + 44) * n, ay = hx * n + (hy + 44) * c - 44, dir = tip + p.lr * .6;
-  const dx = p.lx + Math.sin(dir) * p.ln, dy = p.ly - Math.cos(dir) * p.ln, far = Math.hypot(dx, dy), x = ax + dx, y = ay + dy;
-  if (far > 5) {
-    const up = Math.min(34, far * .6);
-    g.lineCap = 'round';
-    for (const [w, col] of [[9.5, '#0d3f16'], [5.5, '#3fa232'], [1.8, '#93d95a']]) {
-      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + s * up + dx * .45, ay - up0 * up + Math.min(0, dy) * .4, x, y);
-      g.lineWidth = w; g.strokeStyle = col; g.stroke();
-    }
-  }
-  g.translate(x, y); g.rotate(tip + p.lr);
-  g.scale(HK * p.ls * p.qx * min(p.lf), HK * p.ls * p.qy);
-  g.drawImage(IMG.leaves, -222, -315, 480, 370);
+  if (!leaf.back) drawLeaf(g, p, leaf, min(p.lf));
   g.restore();
 }
 
