@@ -6,13 +6,13 @@
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
 // bx by br 身體位移和旋轉（1.57 是往前倒平）；qx qy 壓扁拉長；lr 香菜相對身體的方向；ln 香菜沿著自己的方向伸長多少（中間會長出莖）
-// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；flat 是 1 時香菜固定在 LEVEL 的高度水平繞圈；kick 下半身往下伸長、收成圓圓的尖端多少；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, flat: 0, kick: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；flat 是 1 時香菜固定在 LEVEL 的高度水平繞圈，rise 再高多少、far 再伸遠多少；kick 身體前面拉出一個圓鈍尖端多少，畫法在 KICK；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, flat: 0, rise: 0, far: 0, kick: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
 // 地面的招式都是：往後蓄力 → 拉長甩出去 → 打中時壓低 → 彈回來多晃一下。甩到底的時間要對上 MOVES 的 act，打中停格時才好看
 const HERO_ANIM = {
-  l1: [[0, { bend: -.4, st: 1.05 }], [2.5, { bend: -1.25, st: 1.4, lr: -.6, ls: 1.3 }], [5, { bend: 2.1, st: 1.85, lr: .1, ln: 10, ls: 1.5 }], [9, { bend: 2.3, st: 1.6, lr: .5, ln: 4, ls: 1.45 }], [15, { bend: -.2, st: .93, lr: -.4, qx: 1.06 }], [19, { bend: .08, st: 1.03, lr: .15 }], [24, {}]],
-  l2: [[0, { bend: .5, low: .5 }], [3, { bend: -.45, st: .86, low: .3, lr: -.8, qx: 1.1, ls: 1.2 }], [4, { bend: 1.1, st: 1.1, low: 1, lr: -.4, ls: 1.35 }], [6, { bend: 1.55, st: 2.7, low: 1, wave: .45, ln: 14, ls: 1.5 }], [8, { bend: 1.55, st: 2.7, low: 1, wave: .15, lr: .1, ln: 18, ls: 1.5 }], [10, { bend: 1.35, st: 1.75, low: 1, wave: .25, lr: -.5, ln: 6, ls: 1.35 }], [12, { bend: .5, st: 1.02, low: .6, wave: .2, lr: -.9, ls: 1.2 }], [15, { bend: -.35, st: .94, lr: -.6, qx: 1.06 }], [19, { bend: .12, st: 1.05, lr: .3 }], [24, {}]],
-  l3: [[0, { bend: -.3 }], [6, { bend: -1.6, st: 1.5, lr: -.6, ls: 1.6 }], [7.5, { bend: -1.75, st: 1.65, lr: -.7, ls: 1.8, qx: 1.06 }], [10, { bend: 1.7, st: 2.4, lr: .1, ln: 12, ls: 2.1 }], [15, { bend: 1.9, st: 1.95, lr: .4, ln: 5, ls: 1.9 }], [20, { bend: 1.3, st: 1.3, lr: .3, ls: 1.5 }], [26, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [30, { bend: .12, st: 1.04, lr: .2 }], [34, {}]],
+  l1: [[0, { bend: -.15, st: 1.1 }], [3, { bend: -.35, st: 1.6, lr: -.3, ln: 4, ls: 1.35 }], [5, { bend: 1.5, st: 1.8, lr: 0, ln: 12, ls: 1.5 }], [7, { bend: 2.7, low: .6, st: 1.5, lr: .5, ln: 26, ls: 1.5 }], [10, { bend: 2.8, low: .7, st: 1.35, lr: .7, ln: 22, ls: 1.5 }], [15, { bend: -.2, st: .93, lr: -.4, qx: 1.06 }], [19, { bend: .08, st: 1.03, lr: .15 }], [24, {}]],
+  l2: [[0, { bend: .1 }], [3.5, { flat: .4, rise: 14, bend: .2, st: .85, far: -30, qx: 1.12, ls: 1.2 }], [5.5, { flat: 1, rise: 14, bend: 1.5, low: 1, far: 40, ls: 1.5 }], [7, { flat: 1, rise: 14, bend: 1.5, low: 1, far: 58, ls: 1.55 }], [9, { flat: 1, rise: 14, bend: 1.5, low: 1, far: 50, ls: 1.5 }], [12, { flat: .45, rise: 14, bend: .3, far: -30, qx: 1.08, ls: 1.25 }], [16, { bend: -.3, st: .95, lr: -.5, qx: 1.05 }], [20, { bend: .1, st: 1.04, lr: .2 }], [24, {}]],
+  l3: [[0, { bend: .2, low: .5 }], [6, { flat: 1, spin: 2.9, rise: 4, ly: 26, far: -14, bend: 1, low: 1, qx: 1.08, ls: 1.6 }], [8.5, { flat: 1, spin: 3.2, rise: 2, ly: 34, far: -8, bend: 1, low: 1, qx: 1.1, ls: 1.7 }], [11.5, { flat: 1, spin: 0, rise: 34, far: 14, bend: 1.1, low: 1, lr: -.25, ls: 2 }], [16, { flat: 1, spin: -.15, rise: 46, far: 12, bend: 1.1, low: 1, lr: -.45, ls: 1.95 }], [22, { bend: .6, st: 1.25, lr: -.2, ls: 1.5 }], [27, { bend: -.22, st: .9, lr: -.4, qx: 1.1 }], [31, { bend: .1, st: 1.04, lr: .2 }], [34, {}]],
   launch: [[0, { bend: .8, st: .95 }], [5, { bend: 1.6, st: 1.15, lr: .4, ls: 1.35, qx: 1.08 }], [7, { bend: .9, st: 1.7, lr: .5, ln: 8, ls: 1.7 }], [9, { bend: -.3, st: 2.15, lr: -.05, ln: 12, ls: 1.85 }], [17, { bend: -.75, st: 1.6, lr: -.5, ls: 1.5 }], [24, { bend: .15, st: .86, lr: .4, qx: 1.12 }], [29, { bend: -.1, st: 1.06, lr: -.2 }], [34, {}]],
   h: [[0, { bend: -.2 }], [9, { bend: -1.45, st: 1.4, lr: -.5, ls: 1.6 }], [11, { bend: -1.7, st: 1.5, lr: -.7, ls: 1.8, qx: 1.05 }], [13, { bend: 1.65, st: 2, lr: .1, ln: 10, ls: 2 }], [18, { bend: 1.85, st: 1.6, lr: .4, ls: 1.9, qx: 1.08 }], [25, { bend: 1.5, st: 1.3, lr: .35, ls: 1.5 }], [31, { bend: -.2, st: .92, lr: -.45, qx: 1.08 }], [35, { bend: .12, st: 1.03, lr: .15 }], [38, {}]],
   finish: [[0, { bend: .3, st: .92, qx: 1.08 }], [5, { bend: .9, st: .95, low: 1, lr: -.3, ls: 1.4, qx: 1.12 }], [7, { flat: 1, bend: 1.2, st: 1.3, low: 1, ls: 1.8 }], [18, { flat: 1, bend: 1.4, st: 1.6, low: 1, ls: 1.95 }], [24, { flat: 1, bend: 1.4, st: 1.5, low: 1, ls: 1.8 }], [31, { bend: .9, st: 1.15, low: .5, lr: .3, ls: 1.4 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [41, { bend: .12, st: 1.04, lr: .2 }], [46, {}]],
@@ -20,15 +20,15 @@ const HERO_ANIM = {
   al2: [[0, { br: .4, bend: 1, bx: 6, st: 1.1, lr: .3, ls: 1.3 }], [4, { br: .1, bend: .2, bx: 14, by: -6, st: 1.6, lr: .6, ln: 8, ls: 1.55 }], [9, { br: -.2, bend: -.7, bx: 6, st: 1.25, lr: .1, ls: 1.4 }], [16, {}]],
   al3: [[0, { br: -.3, bend: -.4, lr: -.4 }], [5, { br: 2.6, bend: .5, by: -10, st: 1.35, lr: -.3, ln: 6, ls: 1.6 }], [10, { br: 6.7, bend: 1.1, bx: 14, st: 1.6, lr: .2, ln: 8, ls: 1.8 }], [14, { br: 6.7, bend: 1.1, bx: 12, st: 1.35, lr: .3, ls: 1.6 }], [22, { br: 6.283 }]],
   ah: [[0, { br: -.2, bend: -.3, by: -4 }], [7, { br: -.5, bend: -1.1, by: -20, st: 1.35, lr: -.5, ls: 1.6 }], [10, { br: 1.1, bend: 1.3, bx: 8, by: -14, st: 1.65, lr: .1, ln: 10, ls: 1.95 }], [34, { br: 1.1, bend: 1.4, bx: 8, by: -14, st: 1.45, lr: .05, ln: 6, ls: 1.85 }]],
-  // 跑動攻擊：飛踢。身體往後躺，下半身往前伸長踢出去，上半身用 bend 保持抬起
-  slide: [[0, { br: .2, qy: .87, qx: 1.13, lr: -.7 }], [2, { br: -.35, by: -8, qy: .84, qx: 1.1, kick: .1, low: 1, lr: -.5 }], [4, { br: -1.4, bend: .6, low: 1, bx: 6, by: -20, kick: 1, lr: -.5, ls: 1.2 }], [7, { br: -1.55, bend: .65, low: 1, bx: 14, by: -20, kick: 1.15, lr: -.7, ls: 1.2 }], [19, { br: -1.48, bend: .62, low: 1, bx: 12, by: -16, kick: 1, lr: -.55, ls: 1.15 }], [23, { br: -.6, bend: .2, low: 1, bx: 8, by: -8, kick: .25, lr: -.1 }], [26, { br: -.1, bx: 3, qy: .88, qx: 1.1, lr: .3 }], [29, { qy: 1.04, qx: .97, lr: .1 }], [32, {}]],
+  // 跑動攻擊：飛踢。身體往後仰，前面拉出一個圓鈍的尖端踢出去
+  slide: [[0, { br: .2, qy: .87, qx: 1.13, lr: -.7 }], [2, { br: -.2, by: -8, qy: .84, qx: 1.1, lr: -.5 }], [4, { br: -.5, by: -22, qy: 1.08, kick: .95, lr: -.4, ls: 1.2 }], [7, { br: -.55, bx: 4, by: -26, qy: 1.12, qx: .98, kick: 1.1, lr: -.5, ls: 1.2 }], [19, { br: -.5, bx: 4, by: -20, qy: 1.1, qx: .98, kick: 1, lr: -.4, ls: 1.15 }], [23, { br: -.25, by: -7, kick: .2, lr: -.1 }], [26, { br: -.05, qy: .88, qx: 1.1, lr: .3 }], [29, { qy: 1.04, qx: .97, lr: .1 }], [32, {}]],
   magic: [[0, { lr: .1 }], [7, { br: -.16, lx: -14, ly: -6, lr: -.9, ls: 1.35, qy: .92 }], [10, { br: .22, bx: 8, lx: 30, ly: 22, lr: 1.4, ls: 1.4, qy: 1.05 }], [12, { br: .18, bx: 8, lr: .3, ls: .3 }], [28, {}]],
   guard: [[0, { lx: 16, ly: 10, ls: 1.2 }], [4, { lx: 34, ly: 72, lr: .08, ls: 1.85, br: -.06, qy: .92, qx: 1.05 }]],
   ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [82, { by: -78, ls: 2.8 }], [96, { qy: .8, qx: 1.15 }], [104, {}]]
 };
 
 // 鞭子：越靠近香菜的部分，動作晚越多格，甩動才會從底部一路傳到末端。whirl 是收尾轉圈的角度：先往回扭，再轉一整圈
-const WHIP = { l1: 3, l2: 1.2, l3: 3, finish: .8 };
+const WHIP = { l1: 2, l2: .6, l3: 1, finish: .8 };
 const whirl = t => t < 6 ? -.2 * t : Math.min(Math.PI * 2, -1.2 + (t - 6) * .7);
 function whipPose(move, t) { const p = keyframes(POSE, HERO_ANIM[move], t); if (move === 'finish') p.spin = whirl(t); return p; }
 
@@ -135,22 +135,21 @@ function madBody(spin = 0) {
 // 水平旋轉：香菜和頭的高度不變，只有左右位置跟著角度變。high 高度，reach 頭伸多遠，leaf 香菜中心多遠，deep 透視的上下差
 const LEVEL = { high: 50, reach: 104, leaf: 138, deep: 6 };
 function levelSpine(pts, p) {
-  const c = Math.cos(p.spin), side = Math.abs(c), top = LEVEL.high + 28 * (1 - side) ** 2, ex = LEVEL.reach * c, ey = -top + LEVEL.deep * Math.sin(p.spin), knee = -top * lerp(.6, 1.08, side), y0 = pts[0].y;
+  const c = Math.cos(p.spin), side = Math.abs(c), top = LEVEL.high + p.rise + 28 * (1 - side) ** 2, ex = (LEVEL.reach + p.far) * c, ey = -top + LEVEL.deep * Math.sin(p.spin), knee = -top * lerp(.6, 1.08, side), y0 = pts[0].y;
   pts.forEach((q, i) => {
     const u = i / SPINE, v = 1 - u, x = u * u * ex, y = v * v * y0 + 2 * u * v * knee + u * u * ey;
-    q.x = lerp(q.x, x, p.flat); q.y = lerp(q.y, y, p.flat); q.w = lerp(q.w, p.qx * lerp(1, .82, clamp(u / .3, 0, 1)), p.flat); q.back = Math.sin(p.spin) < -.2;
+    q.x = lerp(q.x, x, p.flat); q.y = lerp(q.y, y, p.flat); q.w = lerp(q.w, p.qx * lerp(1, .82 - p.far * .0025, clamp(u / .3, 0, 1)), p.flat); q.back = Math.sin(p.spin) < -.2;
   });
   pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(SPINE, i + 1)]; q.a = Math.atan2(b.x - a.x, a.y - b.y); });
   return pts;
 }
-const KICK = { long: 2.1, at: .15, thin: .52 };      // 飛踢時下半身伸長幾倍、伸長的地方在多高、尖端縮窄多少
 const smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
 function spine(p) {
   const pts = [], len = BODY_TALL * HK * p.qy / SPINE;
-  let x = 0, y = BODY_LOW * HK + p.kick * KICK.long * KICK.at * 4 / 3 * len * SPINE, bend = 0;      // 伸長的部分往下長，上半身留在原位
+  let x = 0, y = BODY_LOW * HK, bend = 0;
   for (let i = 0; i <= SPINE; i++) {
-    const u = i / SPINE, d = (u - .2) / .24, k = Math.max(.3, 1 + (p.st - 1) * (.5 + (Math.abs(d) < 1 ? 2 * Math.cos(d * Math.PI / 2) ** 2 : 0))) + p.kick * KICK.long * Math.max(0, 1 - ((u - KICK.at) / KICK.at) ** 2);
-    const q = p.at ? p.at(u) : p, w = p.qx * lerp(1, k ** -.4, clamp(u / .28, 0, 1)) * (1 - p.kick * KICK.thin * (1 - smooth((u - .06) / .34)));
+    const u = i / SPINE, d = (u - .2) / .24, k = Math.max(.3, 1 + (p.st - 1) * (.5 + (Math.abs(d) < 1 ? 2 * Math.cos(d * Math.PI / 2) ** 2 : 0)));
+    const q = p.at ? p.at(u) : p, w = p.qx * lerp(1, k ** -.4, clamp(u / .28, 0, 1));
     const v = clamp((u - lerp(.12, .04, p.low)) / lerp(.5, .32, p.low), 0, 1), most = len * k / (w * lerp(70, 52, p.low));
     bend += clamp(q.bend * v * v * (3 - 2 * v) - bend, -most, most);                // 彎得比身體寬度還急時內側會打結，超過的部分往上分攤
     // 轉圈時把彎曲的方向投影到畫面上：轉向鏡頭會往下、變短，轉到背後會往上
@@ -160,34 +159,22 @@ function spine(p) {
   }
   return p.flat ? levelSpine(pts, p) : pts;
 }
-// 身體每一片的左右邊緣在哪裡（-1 到 1），從貼圖的透明度量出來，只量一次
-let bodyRim = null;
-function rimOf(img, low, rows) {
-  if (bodyRim) return bodyRim;
-  const { data, width, height } = img.getContext('2d').getImageData(0, 0, img.width, img.height), k = width / 470;
-  bodyRim = [];
-  for (let i = 0; i <= SPINE; i++) {
-    const y = clamp(Math.round((low - i * rows) * k), 0, height - 1); let a = 0, b = width - 1;
-    while (a < b && data[(y * width + a) * 4 + 3] < 128) a++;
-    while (b > a && data[(y * width + b) * 4 + 3] < 128) b--;
-    bodyRim.push(a < b ? [a / width * 2 - 1, b / width * 2 - 1] : [0, 0]);      // 最底下一排可能是空的
-  }
-  return bodyRim;
+// 把貼圖上的一個三角形 uv 變形貼到 ps。E 是多畫的寬度；clip 是裁切範圍（貼圖座標）
+function texTri(g, img, E, uv, ps, clip) {
+  const [[u0, v0], [u1, v1], [u2, v2]] = uv, [p0, p1, p2] = ps, det = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+  const f = k => [((p1[k] - p0[k]) * (v2 - v0) - (p2[k] - p0[k]) * (v1 - v0)) / det, ((p2[k] - p0[k]) * (u1 - u0) - (p1[k] - p0[k]) * (u2 - u0)) / det], [a, c] = f(0), [b, d] = f(1);
+  g.save(); g.transform(a, b, c, d, p0[0] - a * u0 - c * v0, p0[1] - b * u0 - d * v0);
+  if (clip) { g.beginPath(); for (const q of clip) g.lineTo(q[0], q[1]); g.closePath(); g.clip(); }
+  const x = Math.max(0, Math.min(u0, u1, u2) - E), y = Math.max(0, Math.min(v0, v1, v2) - E), w = Math.min(470, Math.max(u0, u1, u2) + E) - x, h = Math.min(440, Math.max(v0, v1, v2) + E) - y;
+  g.drawImage(img, x, y, w, h, x, y, w, h);
+  g.restore();
 }
-function drawBent(g, pts, flip, spin, kick = 0) {
+function drawBent(g, pts, flip, spin) {
   // 每一片分左右兩塊、每塊兩個三角形，用斜切變形貼圖，相鄰的邊會剛好對齊
   const img = madBody(spin), rows = BODY_TALL / 2 / SPINE, low = (797 + BODY_LOW) / 2, half = 235, side = half * 2 * HK * flip;
   const at = (i, c) => { const q = pts[clamp(i, 0, SPINE)], out = i < 0 ? 6 * HK : i > SPINE ? -6 * HK : 0, d = c * side * q.w; return [q.x + Math.cos(q.a) * d - Math.sin(q.a) * out, q.y + Math.sin(q.a) * d + Math.cos(q.a) * out]; };
-  const E = 1.5 + kick * 1.5;                                 // 每塊多畫一點，蓋住接縫
-  const tri = (uv, ps, clip) => {
-    const [[u0, v0], [u1, v1], [u2, v2]] = uv, [p0, p1, p2] = ps, det = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
-    const f = k => [((p1[k] - p0[k]) * (v2 - v0) - (p2[k] - p0[k]) * (v1 - v0)) / det, ((p2[k] - p0[k]) * (u1 - u0) - (p1[k] - p0[k]) * (u2 - u0)) / det], [a, c] = f(0), [b, d] = f(1);
-    g.save(); g.transform(a, b, c, d, p0[0] - a * u0 - c * v0, p0[1] - b * u0 - d * v0);
-    if (clip) { g.beginPath(); for (const q of clip) g.lineTo(q[0], q[1]); g.closePath(); g.clip(); }
-    const x = Math.max(0, Math.min(u0, u1, u2) - E), y = Math.max(0, Math.min(v0, v1, v2) - E), w = Math.min(470, Math.max(u0, u1, u2) + E) - x, h = Math.min(440, Math.max(v0, v1, v2) + E) - y;
-    g.drawImage(img, x, y, w, h, x, y, w, h);
-    g.restore();
-  };
+  const E = 1.5;                                 // 每塊多畫一點，蓋住接縫
+  const tri = (uv, ps, clip) => texTri(g, img, E, uv, ps, clip);
   for (let i = -1; i <= SPINE; i++) {
     const v0 = i < 0 ? low + 3 : low - i * rows, v1 = i === SPINE ? low - SPINE * rows - 3 : low - (i + 1) * rows;
     for (const c of [-1, 1]) {                   // 先用靠外側的三角形畫滿整塊，再疊上靠中線的三角形
@@ -196,15 +183,43 @@ function drawBent(g, pts, flip, spin, kick = 0) {
       tri([[half, v0], [half, v1], [u, v1]], [m, mt, ot], [[half - c * E, v0 + E], [half - c * E, v1 - E], [u, v1 - E], [u, v1]]);
     }
   }
-  if (kick > .15) {                              // 下半身縮窄時外框會跟著變細，沿著邊緣補一條一樣粗的線
-    const rim = rimOf(img, low, rows), top = 12, edge = [];
-    for (let i = top; i >= 0; i--) edge.push(at(i, rim[i][0] + .02));
-    for (let i = 0; i <= top; i++) edge.push(at(i, rim[i][1] - .02));
-    g.beginPath(); g.moveTo(...edge[0]);
-    for (let i = 1; i < edge.length - 1; i++) g.quadraticCurveTo(...edge[i], (edge[i][0] + edge[i + 1][0]) / 2, (edge[i][1] + edge[i + 1][1]) / 2);
-    g.lineTo(...edge[edge.length - 1]);
-    g.lineWidth = 3.6 * Math.min(1, kick); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK; g.stroke();
+}
+
+// 飛踢：身體前面靠下的地方往前拉出一個圓鈍的尖端，臉和後半邊不變形。
+// long 拉多長，at 尖端在貼圖的哪一列，up down 往上往下多寬，blunt 尖端多鈍，face 從哪裡（中線到邊緣的比例）開始拉長
+const KICK = { long: 82, at: 284, up: 215, down: 92, blunt: 20, face: .62 };
+let bodyRim = null;                              // 每一列的右邊緣在貼圖的哪裡，從透明度量出來，只量一次
+function rimOf(img) {
+  if (bodyRim) return bodyRim;
+  const { data, width, height } = img.getContext('2d').getImageData(0, 0, img.width, img.height);
+  bodyRim = [];
+  for (let y = 0; y < height; y++) { let x = width - 1; while (x > 0 && data[(y * width + x) * 4 + 3] < 128) x--; bodyRim.push(x); }
+  return bodyRim;
+}
+function drawKick(g, p) {
+  const img = madBody(Math.PI / 8), rim = rimOf(img), low = 797 / 2, k = 2 * HK, cr = Math.cos(p.br), sr = Math.sin(p.br), row = 11, mid = 235;
+  const top = rim.findIndex(x => x > 0), end = rim.length - 1 - [...rim].reverse().findIndex(x => x > 0);
+  const pull = v => { const d = Math.max(0, Math.abs(v - KICK.at) - KICK.blunt) / (v < KICK.at ? KICK.up : KICK.down); return d < 1 ? p.kick * KICK.long * (v < KICK.at ? 1 - d ** 1.25 : Math.cos(d * Math.PI / 2) ** 2) : 0; };
+  const to = (u, v) => {                         // 往畫面的正前方拉，身體怎麼斜都一樣
+    const edge = Math.max(mid + 1, rim[clamp(Math.round(v), top, end)]), a = pull(v) * clamp(((u - mid) / (edge - 8 - mid) - KICK.face) / (1 - KICK.face), 0, 1);
+    return [(u - mid) * k * p.qx + a * cr, (v - low) * k * p.qy - a * sr];
+  };
+  g.save(); g.scale(k * p.qx, k * p.qy); g.drawImage(img, -mid, -low); g.restore();
+  for (let v0 = 0; v0 < 440; v0 += row) {
+    if (!pull(v0) && !pull(v0 + row)) continue;
+    const v1 = v0 + row, r0 = rim[clamp(v0, top, end)], r1 = rim[clamp(v1, top, end)], cut = r => [0, mid, mid + (r - 8 - mid) * KICK.face, r - 8, 470].map((u, i) => i > 1 ? Math.max(mid + i, u) : u), a = cut(r0), b = cut(r1);
+    for (let i = 2; i < 4; i++) {
+      const A = [a[i], v0], B = [a[i + 1], v0], C = [b[i], v1], D = [b[i + 1], v1], m = q => to(...q);
+      texTri(g, img, 1.5, [A, B, C], [A, B, C].map(m), [[A[0] - 1, v0 - 1], [B[0] + 2, v0 - 1], [C[0] - 1, v1 + 2]]);
+      texTri(g, img, 1.5, [B, D, C], [B, D, C].map(m), [[B[0] + 1, v0 - 2], [D[0] + 1, v1 + 1], [C[0] - 2, v1 + 1]]);
+    }
   }
+  // 拉長的那一段外框會變形，沿著邊緣補一條一樣粗的線
+  const line = [];
+  for (let v = Math.max(top + 6, KICK.at - KICK.up); v <= Math.min(end - 4, KICK.at + KICK.down); v += 6) line.push(to(rim[v] - 4, v));
+  g.beginPath(); g.moveTo(...line[0]);
+  for (let i = 1; i < line.length - 1; i++) g.quadraticCurveTo(...line[i], (line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2);
+  g.lineWidth = 3.4; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK; g.stroke();
 }
 
 // 香菜的位置：頭頂跟著身體旋轉、彎曲、壓扁，甩出去時用莖連著。ax ay 是頭頂，x y 是香菜，tip 是頭頂朝的方向
@@ -215,7 +230,7 @@ function leafSpot(p, bent, flip) {
   const l = { ax, ay, x: ax + p.lx + Math.sin(dir) * p.ln, y: ay + p.ly - Math.cos(dir) * p.ln, tip, back };
   if (p.flat) {
     const c = Math.cos(p.spin), t = Math.PI / 2 * c, half = 18 * p.ls;
-    l.x = lerp(l.x, LEVEL.leaf * c - Math.sin(t) * half, p.flat); l.y = lerp(l.y, -LEVEL.high + LEVEL.deep * Math.sin(p.spin) + Math.cos(t) * half, p.flat); l.tip = lerp(tip, t, p.flat);
+    l.x = lerp(l.x, (LEVEL.leaf + p.far) * c - Math.sin(t) * half, p.flat); l.y = lerp(l.y, -LEVEL.high - p.rise + p.ly + LEVEL.deep * Math.sin(p.spin) + Math.cos(t) * half, p.flat); l.tip = lerp(tip, t, p.flat);
     if (Math.abs(c) < .6) { l.ax = l.x; l.ay = l.y; }      // 正對或背對鏡頭時看不到莖
   }
   return l;
@@ -257,7 +272,7 @@ function drawTrail(g, e) {
 
 function drawHero(g, e) {
   const p = heroPose(e), min = v => Math.abs(v) < .35 ? (v < 0 ? -.35 : .35) : v;      // 轉身時不要扁成一條線
-  const flip = min(p.flip), bent = p.bend || p.st !== 1 || p.at || p.kick ? spine(p) : null, leaf = leafSpot(p, bent, flip);
+  const flip = min(p.flip), bent = p.bend || p.st !== 1 || p.at ? spine(p) : null, leaf = leafSpot(p, bent, flip);
   g.save();
   g.scale(e.face, 1);
   g.translate(p.bx, p.by);
@@ -265,7 +280,8 @@ function drawHero(g, e) {
   if (leaf.back) drawLeaf(g, p, leaf, min(p.lf));
   g.save();
   g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
-  if (bent) drawBent(g, bent, flip, p.at ? p.at(.4).spin : 0, p.kick);
+  if (bent) drawBent(g, bent, flip, p.at ? p.at(.4).spin : 0);
+  else if (p.kick > .05) drawKick(g, p);
   else {
     g.scale(p.qx * flip * HK, p.qy * HK);
     g.drawImage(IMG.body, -470, -797, 940, 880);

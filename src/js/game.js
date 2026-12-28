@@ -11,9 +11,9 @@ const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
    sweep 分段的攻擊 [開始, 結束, box, 和整招不同的數值]，給轉圈的招式用，會把敵人往外打；trail 沿著香菜畫出軌跡 */
 const MOVES = {
-  l1: { dur: 24, act: [6, 10], box: [0, 108, 0, 135], dmg: 6, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
-  l2: { dur: 24, act: [6, 9], box: [0, 142, 0, 95], dmg: 6, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
-  l3: { dur: 34, act: [11, 15], box: [0, 130, 0, 135], dmg: 12, kb: 2.6, stop: 8, next: 20, push: 4, snd: 'swingBig', trail: 1, thud: 13 },
+  l1: { dur: 24, act: [6, 10], box: [0, 125, 0, 135], dmg: 6, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
+  l2: { dur: 24, act: [6, 9], box: [0, 175, 0, 95], dmg: 6, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
+  l3: { dur: 34, act: [11, 15], box: [0, 145, 0, 150], dmg: 12, kb: 2.6, stop: 8, next: 20, push: 4, snd: 'swingBig', trail: 1 },
   launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
   h: { dur: 38, act: [13, 18], box: [0, 118, 0, 125], dmg: 17, launch: [6.5, 7], power: 2, stop: 10, next: 30, push: 4, snd: 'swingBig', arc: [8, 52, 120, -1.4, .5], thud: 16 },
   finish: { dur: 46, act: [8, 21], box: [-140, 140, 0, 100], power: 3, bowl: 1, launch: [15, 7], dmg: 17, rehit: 6, stop: 13, next: 38, push: 4, snd: 'swingBig', trail: 1, sweep: [
