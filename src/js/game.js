@@ -5,7 +5,7 @@
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
-const HERO = { hp: 120, walk: 4.8, run: 8.8, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
+const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人 */
@@ -48,7 +48,7 @@ const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], t
 
 /* ───── 開局 ───── */
 function newHero() {
-  return { id: uid++, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: HERO.hp, hpMax: HERO.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, tap: { d: 0, t: 0 }, combo: 0, hurtN: 0 };
+  return { id: uid++, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: HERO.hp, hpMax: HERO.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0 };
 }
 function startGame(zone = 0, keep = null) {
   G.hero = newHero();
@@ -65,7 +65,8 @@ function startGame(zone = 0, keep = null) {
 }
 
 const HINTS = [
-  { need: 'move', text: () => Input.last === 'touch' ? '左半邊畫面拖曳移動，快速點兩下同方向可以滑行' : Input.last === 'pad' ? '左搖桿或十字鍵移動，同方向快速推兩下可以滑行' : '← → 或 A D 移動，同方向快速按兩下可以滑行' },
+  { need: 'move', text: () => Input.last === 'touch' ? '左半邊畫面拖曳移動' : Input.last === 'pad' ? '左搖桿或十字鍵移動' : '← → 或 A D 移動' },
+  { need: 'dash', text: () => `按一下 ${Input.label('dash')} 閃躲，按住再加方向可以跑動` },
   { need: 'lane', text: () => `${Input.label('laneUp')} 跳到後面的戰線，${Input.label('laneDown')} 跳到前面的戰線` },
   { need: 'finish', text: () => `連按 ${Input.label('light')} 四下，把敵人打飛出去撞倒別人` },
   { need: 'launch', text: () => `${Input.label('light')} 接 ${Input.label('heavy')} 可以把敵人挑上天，再按 ${Input.label('jump')} 追上去打` },
@@ -166,10 +167,8 @@ function readHero(h) {
   if (G.mode !== 'play') return;
   for (const a of ['light', 'heavy', 'jump', 'magic', 'ult']) if (P[a]) h.buf = { a, t: 11 };
   if (h.buf && !h.hop && --h.buf.t <= 0) h.buf = null;
-  for (const [k, d] of [['left', -1], ['right', 1]]) if (P[k]) {
-    if (h.tap.d === d && G.time - h.tap.t < 17) h.dashReq = d;
-    h.tap = { d, t: G.time };
-  }
+  if (P.dash) h.dodgeReq = 10;
+  else if (h.dodgeReq > 0) h.dodgeReq--;
   if (P.laneUp) h.laneReq = { d: -1, t: 10 };
   if (P.laneDown) h.laneReq = { d: 1, t: 10 };
   if (h.laneReq && --h.laneReq.t <= 0) h.laneReq = null;
@@ -202,6 +201,13 @@ function nextMove(h, a) {                         // 目前狀態按下 a 會出
   return { l1: 'launch', l2: 'launch', l3: 'finish' }[m] || 'h';
 }
 
+function dodge(h, dir) {                          // 沒推方向就往後閃，臉還是朝著敵人
+  const d = dir || -h.face;
+  if (dir) h.face = dir;
+  setState(h, 'dodge'); h.vx = d * HERO.dodge; h.inv = Math.max(h.inv, HERO.dodgeInv); h.dodgeReq = 0; h.dodgeCool = HERO.dodgeT + 10; h.buf = null; h.running = false; h.squash = .5;
+  Sound.play('slide'); fx('puff', { x: h.x - d * 20, y: 6, z: h.z, r: 16, life: 16 }); did('dash');
+}
+
 function jump(h, dir) {
   if (h.y <= 0) { h.vy = HERO.jump; h.y = 1; h.jumps = 1; Sound.play('jump'); fx('ring', { x: h.x, y: 2, z: h.z, r: 34, life: 14, flat: 1, color: '#ffe9c9' }); }
   else { h.vy = HERO.jump2; h.jumps = 2; h.airUsed = false; Sound.play('jump2'); burst(h.x, h.y + 96, h.z, 6, ['#6fcf4a', '#3f9a2c'], 4, { leaf: 1 }); }
@@ -213,11 +219,12 @@ function stepHero(h) {
   h.t++; h.age++;
   if (h.inv > 0) h.inv--;
   if (h.noMp > 0) h.noMp--;
+  if (h.dodgeCool > 0) h.dodgeCool--;
   if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
   h.squash *= .8;
   const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
   h.mp = Math.min(100, h.mp + .035);
-    const canAct = h.state === 'free' || h.state === 'guard';
+  const canAct = h.state === 'free' || h.state === 'guard';
 
   if (canAct && h.laneReq && ground && !(h.hop && h.hop.t < h.hop.dur - 3)) {
     const n = h.lane + h.laneReq.d;
@@ -225,11 +232,19 @@ function stepHero(h) {
     h.laneReq = null;
   }
 
+  // 站著、防禦中，或攻擊打完正在收招時都可以閃躲
+  const m = h.state === 'atk' ? MOVES[h.move] : null;
+  if (h.dodgeReq > 0 && ground && !h.dodgeCool && !(h.hop && h.hop.t < h.hop.dur - 3) && (canAct || (m && h.t > Math.min(m.act[1], m.next)))) dodge(h, dir);
+
   if (h.state === 'free') {
     if (G.mode === 'win' && ground) { setState(h, 'win'); h.vx = 0; return; }
     if (h.dashReq && ground) { if (!h.running) Sound.play('slide'); h.running = true; h.face = h.dashReq; h.squash = .6; fx('puff', { x: h.x - h.face * 20, y: 6, z: h.z, r: 16, life: 16 }); }
     h.dashReq = 0;
-    if (h.running && ground && (dir ? dir !== h.face : Math.abs(h.vx) < 2)) h.running = false;      // 放開方向後會再滑一小段
+    if (I.dash && dir && ground) {
+      if (!h.running) { if (h.t > 1) Sound.play('slide'); h.running = true; h.squash = Math.max(h.squash, .4); fx('puff', { x: h.x - dir * 20, y: 6, z: h.z, r: 14, life: 16 }); }
+      h.runT = 14;                                // 放開按鍵後的一小段時間還算跑動，才接得到跑動攻擊
+    } else if (h.runT > 0) h.runT--;
+    if (h.running && ground && (dir ? !h.runT : Math.abs(h.vx) < 2)) h.running = false;      // 放開方向後會再滑一小段
     if (dir) { h.face = dir; if (G.hintT > 70) did('move'); }
     const sp = dir * (h.running ? HERO.run : HERO.walk);
     h.vx = lerp(h.vx, sp, !ground ? .12 : h.running ? (dir ? .2 : .07) : .35);
@@ -250,6 +265,11 @@ function stepHero(h) {
     if (b === 'jump') jump(h, dir);
     else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
     else if (!I.guard && h.t > 8) setState(h, 'free');
+  } else if (h.state === 'dodge') {
+    h.vx *= h.t > 9 ? .86 : .97;
+    if (h.t % 4 === 1 && h.t < 14) fx('ghost', { x: h.x, y: 0, z: h.z, life: 12, flat: 1, e: { ...h } });
+    if (h.t % 3 === 0) fx('smear', { x: h.x, y: 0, z: h.z, r: 30, life: 22, flat: 1 });
+    if (h.t >= HERO.dodgeT || (h.buf && h.t > 11)) setState(h, 'free');      // 還按著就直接接跑動
   } else if (h.state === 'atk') stepAttack(h, dir);
   else if (h.state === 'hurt') { h.vx *= .85; if (h.t > 20) setState(h, 'free'); }
   else if (h.state === 'air') { h.inv = Math.max(h.inv, 2); }

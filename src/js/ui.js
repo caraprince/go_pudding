@@ -15,7 +15,7 @@ function drawWorld(g) {
   for (const e of all) { const k = clamp(1 - ((e.y || 0) + (e.hopY || 0) * 1.6) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
   for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 150, 24, 0, 0, 7); g.stroke(); }
   for (const f of G.fx) if (f.flat) drawFx(g, f, cam);
-  if (h.hop || G.hint === 1) { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
+  if (h.hop || HINTS[G.hint]?.need === 'lane') { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
   all.sort((a, b) => a.z - b.z || (a.hero ? 1 : 0) - (b.hero ? 1 : 0));
   for (const e of all) {
     if (e.hero) { if (e.inv > 0 && e.state === 'free' && !e.hop && G.time % 6 < 3) continue; at(e, () => { if (e.state === 'atk' && e.move === 'ult') { aura(g, e); } drawHero(g, e); }); }
@@ -61,6 +61,7 @@ function drawFx(g, f, cam) {
     case 'dot': if (f.leaf) { g.rotate(f.t * .3 + f.r); g.fillStyle = f.color; g.beginPath(); g.ellipse(0, 0, f.r * 1.7, f.r * .8, 0, 0, 7); g.fill(); } else { g.fillStyle = f.color; g.beginPath(); g.arc(0, 0, f.r * (1 - k * .6), 0, 7); g.fill(); } break;
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
     case 'ring': g.strokeStyle = f.color; g.lineWidth = 7 * (1 - k); g.beginPath(); g.ellipse(0, 0, f.r * easeOut(k), f.r * .2 * easeOut(k), 0, 0, 7); g.stroke(); break;
+    case 'ghost': g.globalAlpha = .35 * (1 - k); drawHero(g, f.e); break;
     case 'smear': g.globalAlpha = (1 - k) * .5; g.fillStyle = '#c9752f'; g.beginPath(); g.ellipse(0, 1, f.r, 6 * (1 - k * .6), 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,225,160,.6)'; g.beginPath(); g.ellipse(0, -1, f.r * .7, 2 * (1 - k), 0, 0, 7); g.fill(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
     case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
@@ -225,9 +226,9 @@ const Menu = {
   help(g) {
     const L = a => Input.label(a), touch = Input.last === 'touch';
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
-    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['滑行', '同方向快速兩下'], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳，按住滑翔）`], ['香菜魔法', L('magic')], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `${L('ult')}（綠色能量全滿）`]];
+    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳，按住滑翔）`], ['香菜魔法', L('magic')], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `${L('ult')}（綠色能量全滿）`]];
     const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic');
-    const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['香菜衝刺', `滑行中 ${l}`], ['布丁滾滾', `滑行中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
+    const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['香菜衝刺', `跑動中 ${l}`], ['布丁滾滾', `跑動中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 122 + i * 38; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 17, w, 35, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };
     col(left, 52, 416, '#a5e67a', '基本'); col(right, 504, 428, '#ff9a6a', '招式');
   },
@@ -238,8 +239,9 @@ const Menu = {
     CHANGELOG.slice(from, from + this.perPage).forEach((c, i) => {
       const y = 114 + i * 116;
       g.fillStyle = 'rgba(255,255,255,.07)'; rr(g, 130, y, 700, 106, 14); g.fill();
-      text(g, 'v' + c.v, 156, y + 26, 24, from + i ? '#ffdf9a' : '#a5e67a', { align: 'left' });
-      text(g, from + i ? c.date : c.date + '　最新', 220, y + 27, 16, '#cbb8cf', { align: 'left', weight: 700 });
+      if (!c.v) text(g, c.date, 156, y + 26, 20, '#ffdf9a', { align: 'left' });      // 重新編號以前的版本只留日期
+      else text(g, 'v' + c.v, 156, y + 26, 24, from + i ? '#ffdf9a' : '#a5e67a', { align: 'left' });
+      if (c.v) text(g, from + i ? c.date : c.date + '　最新', 226, y + 27, 16, '#cbb8cf', { align: 'left', weight: 700 });
       c.notes.forEach((s, k) => text(g, '・' + s, 156, y + 56 + k * 27, 18, '#fff3d6', { align: 'left', weight: 700 }));
     });
   },
@@ -255,14 +257,14 @@ const Menu = {
   },
   keys(g, m, items) {
     text(g, '按鍵設定', W / 2, 38, 32, '#ffcf5a', { line: 8 });
-    const x = 180, w = 600, rh = 34; text(g, '鍵盤', x + 330, 76, 17, '#a5e67a'); text(g, '手把', x + 500, 76, 17, '#8ad4ff');
+    const x = 180, w = 600, rh = 31; text(g, '鍵盤', x + 330, 76, 17, '#a5e67a'); text(g, '手把', x + 500, 76, 17, '#8ad4ff');
     items.forEach((it, i) => {
-      const y = 92 + i * 36 + (it.a ? 0 : 6), on = i === m.i;
-      if (!it.a) { if (on) { g.fillStyle = '#ffcf5a'; rr(g, W / 2 - 110, y, 220, rh, 17); g.fill(); } text(g, it.t, W / 2, y + 18, 19, on ? INK : '#fff3d6'); this.hot.push({ x: W / 2 - 110, y, w: 220, h: rh, i }); return; }
-      g.fillStyle = 'rgba(255,255,255,.06)'; rr(g, x, y, w, rh, 8); g.fill(); text(g, it.t, x + 22, y + 18, 18, '#fff3d6', { align: 'left' });
+      const y = 90 + i * 33.5 + (it.a ? 0 : 6), on = i === m.i;
+      if (!it.a) { if (on) { g.fillStyle = '#ffcf5a'; rr(g, W / 2 - 110, y, 220, rh, 17); g.fill(); } text(g, it.t, W / 2, y + 16.5, 19, on ? INK : '#fff3d6'); this.hot.push({ x: W / 2 - 110, y, w: 220, h: rh, i }); return; }
+      g.fillStyle = 'rgba(255,255,255,.06)'; rr(g, x, y, w, rh, 8); g.fill(); text(g, it.t, x + 22, y + 16.5, 18, '#fff3d6', { align: 'left' });
       [Input.keyName(Input.keys[it.a]), Input.padLabel(Input.pad[it.a])].forEach((s, c) => {
         const cx = x + 255 + c * 170, sel = on && m.col === c, wait = sel && Input.capture; if (sel) { g.fillStyle = wait ? '#ff8a5a' : '#ffcf5a'; rr(g, cx, y + 2, 150, rh - 4, 15); g.fill(); }
-        text(g, wait ? (c ? '請按手把…' : '請按鍵盤…') : s, cx + 75, y + 18, 17, sel ? INK : '#ffdf9a'); this.hot.push({ x: cx, y, w: 150, h: rh, i, col: c });
+        text(g, wait ? (c ? '請按手把…' : '請按鍵盤…') : s, cx + 75, y + 16.5, 17, sel ? INK : '#ffdf9a'); this.hot.push({ x: cx, y, w: 150, h: rh, i, col: c });
       });
     });
     text(g, m.msg || '選好格子後按確定，再按想用的按鍵。方向鍵和 WASD 固定用來移動。', W / 2, 520, 15.5, m.msg ? '#ffb39a' : '#cbb8cf', { weight: 700 });

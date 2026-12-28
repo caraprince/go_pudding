@@ -4,14 +4,22 @@
 // 鍵盤、手把、觸控統一轉成「動作」。遊戲只看 Input.held / Input.pressed。
 const ACTIONS = [
   ['light', '輕攻擊'], ['heavy', '重攻擊'], ['jump', '跳躍'], ['magic', '香菜魔法'], ['guard', '防禦'],
-  ['ult', '焦糖大爆發'], ['laneUp', '換到後排'], ['laneDown', '換到前排'], ['pause', '暫停']
+  ['dash', '閃躲、跑動'], ['ult', '焦糖大爆發'], ['laneUp', '換到後排'], ['laneDown', '換到前排'], ['pause', '暫停']
 ];
-const DEFAULT_KEYS = { light: 'KeyJ', heavy: 'KeyK', jump: 'Space', magic: 'KeyL', guard: 'KeyI', ult: 'KeyU', laneUp: 'KeyQ', laneDown: 'KeyE', pause: 'KeyP' };
-const DEFAULT_PAD = { light: 2, heavy: 3, jump: 0, magic: 1, guard: 6, ult: 7, laneUp: 4, laneDown: 5, pause: 9 };
+const DEFAULT_KEYS = { light: 'KeyJ', heavy: 'KeyK', jump: 'Space', magic: 'KeyL', guard: 'KeyI', dash: 'KeyO', ult: 'KeyU', laneUp: 'KeyQ', laneDown: 'KeyE', pause: 'KeyP' };
+const DEFAULT_PAD = { light: 2, heavy: 3, jump: 0, magic: 1, guard: 6, dash: 7, ult: 11, laneUp: 4, laneDown: 5, pause: 9 };
+function loadBinds(name, def) {                 // 以前存過的設定沒有新動作：新動作用預設鍵，原本佔用那個鍵的動作換到沒人用的鍵
+  const old = store.get(name, {}), map = { ...def, ...old };
+  if (Object.keys(old).length && !('dash' in old)) for (const a in old) if (old[a] === def.dash) {
+    const free = [def.ult, ...(name === 'pad' ? [10, 8, 16, 17, 18, 19, 20, 21, 22, 23] : [...'HYTGBNMRFC'].map(c => 'Key' + c))].find(c => !Object.values(map).includes(c));
+    map[a] = free;
+  }
+  return map;
+}
 const DIR_KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' };
 
 const Input = {
-  held: {}, pressed: {}, last: 'kb', keys: { ...DEFAULT_KEYS, ...store.get('keys', {}) }, pad: { ...DEFAULT_PAD, ...store.get('pad', {}) },
+  held: {}, pressed: {}, last: 'kb', keys: loadBinds('keys', DEFAULT_KEYS), pad: loadBinds('pad', DEFAULT_PAD),
   down: new Set(), padHeld: {}, padButtons: [], padName: '', padId: null, capture: null, clicks: [], pointers: new Map(), touchHeld: {},
   onPadLost: null,
 
@@ -176,7 +184,7 @@ const Input = {
 const TOUCH_BUTTONS = [
   { a: 'light', t: '輕', x: 778, y: 462, r: 38 }, { a: 'heavy', t: '重', x: 862, y: 408, r: 38 },
   { a: 'jump', t: '跳', x: 890, y: 490, r: 34 }, { a: 'magic', t: '魔', x: 780, y: 374, r: 30 },
-  { a: 'guard', t: '防', x: 694, y: 492, r: 30 }, { a: 'ult', t: '爆', x: 866, y: 322, r: 30 },
+  { a: 'dash', t: '閃', x: 694, y: 492, r: 34 }, { a: 'guard', t: '防', x: 612, y: 492, r: 30 }, { a: 'ult', t: '爆', x: 866, y: 322, r: 30 },
   { a: 'laneUp', t: '↑', x: 694, y: 336, r: 28 }, { a: 'laneDown', t: '↓', x: 694, y: 412, r: 28 },
   { a: 'pause', t: 'Ⅱ', x: 926, y: 34, r: 20 }
 ];
