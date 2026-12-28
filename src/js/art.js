@@ -84,52 +84,114 @@ function heroPose(e) {
   return p;
 }
 
-function heroFace(g, e) {          // 單位：原圖 4 倍座標，y 以原圖的布丁底部為 0
-  const look = e.state === 'win' ? 0 : 34, hurt = ['hurt', 'air', 'down', 'dead'].includes(e.state);
-  const mad = e.state === 'atk' || e.state === 'guard', blink = !hurt && !mad && e.age % 190 < 7;
-  g.save(); g.translate(look, 72);
+// 表情：eyes 眼睛、brow 眉毛、mouth 嘴巴、look 眼珠往哪看、puff 鼓起臉頰
+const FACES = {
+  calm: { brow: 'soft', mouth: 'smile' }, blink: { eyes: 'shut', brow: 'soft', mouth: 'smile' }, win: { eyes: 'happy', brow: 'soft', mouth: 'smile' }, hurt: { eyes: 'tight', mouth: 'ouch' },
+  strain: { eyes: 'squint', mouth: 'teeth', puff: 1 },          // 蓄力
+  shout: { mouth: 'shout' },                                   // 用力喊
+  focus: { eyes: 'squint', mouth: 'o', look: [14, 0] },        // 瞄準
+  smirk: { eyes: 'wink', mouth: 'smirk', look: [10, 0] },      // 得意
+  roar: { eyes: 'tight', mouth: 'roar' },                      // 閉眼大吼
+  upward: { eyes: 'wide', brow: 'up', mouth: 'shout', look: [6, -22] },
+  cheer: { eyes: 'happy', brow: 'up', mouth: 'shout' },
+  glare: { eyes: 'wide', mouth: 'teeth', look: [8, 18] },      // 瞪著下面
+  proud: { eyes: 'star', mouth: 'roar' },
+  dizzy: { eyes: 'spiral', brow: 'up', mouth: 'wave' },
+  blow: { eyes: 'wink', brow: 'up', mouth: 'o', puff: 1 },     // 吹出去
+  pray: { eyes: 'shut', brow: 'soft', mouth: 'line' },
+  brace: { eyes: 'tight', mouth: 'teeth', puff: 1 }
+};
+// 每一招什麼時候換成什麼表情：[從第幾格開始, 表情]
+const MOVE_FACE = {
+  l1: [[0, 'strain'], [5, 'shout'], [15, 'calm']], l2: [[0, 'strain'], [4, 'focus'], [14, 'calm']], l3: [[0, 'smirk'], [10, 'cheer'], [22, 'smirk']],
+  finish: [[0, 'strain'], [7, 'roar'], [30, 'proud']], h: [[0, 'strain'], [12, 'roar'], [25, 'smirk']], launch: [[0, 'strain'], [7, 'upward']],
+  al1: [[0, 'shout']], al2: [[0, 'focus']], al3: [[0, 'strain'], [5, 'roar']], ah: [[0, 'strain'], [9, 'glare']],
+  slide: [[0, 'strain'], [3, 'proud'], [22, 'smirk']], roll: [[0, 'dizzy']], copter: [[0, 'cheer']], magic: [[0, 'strain'], [9, 'blow']], ult: [[0, 'pray'], [28, 'proud'], [90, 'smirk']]
+};
+function faceOf(e) {
+  if (['hurt', 'air', 'down', 'dead'].includes(e.state)) return 'hurt';
+  if (e.state === 'win') return 'win';
+  if (e.state === 'guard') return 'brace';
+  if (e.state === 'atk') { let f = 'shout'; for (const [t, n] of MOVE_FACE[e.move] || []) if (e.t >= t) f = n; return f; }
+  return e.age % 190 < 7 ? 'blink' : 'calm';
+}
+const drawEye = {                                // x y 是眼睛中心，s 左眼 1、右眼 -1，lx ly 眼珠的位移
+  dot(g, x, y, s, lx, ly) {
+    g.fillStyle = INK; g.beginPath(); g.arc(x + lx, y + ly, 71, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x + lx * 1.4 + 20, y + ly * 1.3 - 25, 30, 0, 7); g.arc(x + lx - 24, y + ly + 26, 13, 0, 7); g.fill();
+  },
+  squint(g, x, y, s, lx, ly) {                   // 上眼皮壓下來
+    g.save(); g.beginPath(); g.moveTo(x - 110, y - 26 - 22 * s); g.lineTo(x + 110, y - 26 + 22 * s); g.lineTo(x + 110, y + 90); g.lineTo(x - 110, y + 90); g.clip(); drawEye.dot(g, x, y, s, lx, ly); g.restore();
+    g.lineWidth = 22; g.beginPath(); g.moveTo(x - 78, y - 26 - 16 * s); g.lineTo(x + 78, y - 26 + 16 * s); g.stroke();
+  },
+  wide(g, x, y, s, lx, ly) {                     // 瞪大，露出眼白
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(x, y, 74, 82, 0, 0, 7); g.fill(); g.lineWidth = 18; g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(x + lx * 1.4, y + ly * 1.4, 38, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + lx * 1.4 + 11, y + ly * 1.4 - 13, 13, 0, 7); g.fill();
+  },
+  tight(g, x, y, s) { g.lineWidth = 24; g.beginPath(); g.moveTo(x - 50 * s, y - 54); g.lineTo(x + 42 * s, y - 4); g.lineTo(x - 50 * s, y + 46); g.stroke(); },
+  shut(g, x, y) { g.lineWidth = 24; g.beginPath(); g.arc(x, y - 19, 54, .3, 2.84); g.stroke(); },
+  happy(g, x, y) { g.lineWidth = 24; g.beginPath(); g.arc(x, y + 26, 54, Math.PI + .25, -.25); g.stroke(); },
+  wink(g, x, y, s, lx, ly) { s > 0 ? drawEye.happy(g, x, y) : drawEye.dot(g, x, y, s, lx, ly); },
+  star(g, x, y, s, lx, ly) {                     // 眼睛裡有星星
+    g.fillStyle = INK; g.beginPath(); g.arc(x, y, 80, 0, 7); g.fill();
+    g.fillStyle = '#ffd23e'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 26 : 60, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r, y + 3 + Math.sin(a) * r); } g.closePath(); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 32, y - 38, 14, 0, 7); g.fill();
+  },
+  spiral(g, x, y, s) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 78, 0, 7); g.fill(); g.lineWidth = 15; g.stroke(); g.beginPath(); for (let a = 0; a < 15; a += .3) g.lineTo(x + Math.cos(a * s) * a * 4.6, y + Math.sin(a * s) * a * 4.6); g.stroke(); }
+};
+const drawBrow = {
+  mad(g, x, s) { g.moveTo(x - 86 * s, -575); g.quadraticCurveTo(x + 10 * s, -545, x + 78 * s, -500); },
+  soft(g, x) { g.moveTo(x - 90, x < 0 ? -527 : -546); g.quadraticCurveTo(x - 4, -574, x + 86, x < 0 ? -546 : -527); },
+  up(g, x, s) { g.moveTo(x - 80 * s, -556); g.quadraticCurveTo(x, -612, x + 80 * s, -582); }
+};
+// 張開的嘴：上緣寬 w、往下 h，有舌頭；teeth 是上排牙齒
+function openMouth(g, w, h, y = -334, teeth = 0) {
+  const m = new Path2D(), b = y + h;
+  m.moveTo(-5 - w, y); m.lineTo(-5 + w, y); m.quadraticCurveTo(-5 + w * .62, b, -5, b); m.quadraticCurveTo(-5 - w * .62, b, -5 - w, y); m.closePath();
+  g.fillStyle = '#6d211c'; g.fill(m);
+  g.save(); g.clip(m); g.fillStyle = '#ff7d90'; g.beginPath(); g.ellipse(-5, b + 4, w * .56, h * .36, 0, 0, 7); g.fill();
+  if (teeth) { g.fillStyle = '#fff'; g.fillRect(-5 - w, y, w * 2, teeth); }
+  g.restore(); g.stroke(m);
+}
+const drawMouth = {
+  smile(g) { openMouth(g, 72, 62); },
+  shout(g) { openMouth(g, 92, 104, -346, 20); },
+  roar(g) { openMouth(g, 122, 138, -356, 28); },
+  ouch(g) { g.beginPath(); g.ellipse(-5, -300, 34, 28, 0, 0, 7); g.fillStyle = '#7a2320'; g.fill(); g.stroke(); },
+  o(g) { g.beginPath(); g.ellipse(-5, -300, 30, 38, 0, 0, 7); g.fillStyle = '#6d211c'; g.fill(); g.stroke(); },
+  teeth(g) { g.beginPath(); g.moveTo(-88, -336); g.quadraticCurveTo(-5, -318, 78, -336); g.quadraticCurveTo(96, -276, 58, -270); g.quadraticCurveTo(-5, -256, -68, -270); g.quadraticCurveTo(-106, -276, -88, -336); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.stroke(); g.lineWidth = 9; g.beginPath(); g.moveTo(-90, -299); g.quadraticCurveTo(-5, -284, 80, -299); for (const x of [-47, -5, 37]) { g.moveTo(x, -325); g.lineTo(x, -266); } g.stroke(); },
+  smirk(g) { g.lineWidth = 20; g.beginPath(); g.moveTo(-66, -308); g.quadraticCurveTo(20, -266, 84, -346); g.stroke(); g.lineWidth = 14; g.beginPath(); g.moveTo(68, -360); g.lineTo(100, -336); g.stroke(); },
+  wave(g) { g.lineWidth = 20; g.beginPath(); for (let i = 0; i <= 24; i++) g.lineTo(-95 + i * 7.5, -305 + Math.sin(i * .8) * 17); g.stroke(); },
+  line(g) { g.lineWidth = 20; g.beginPath(); g.moveTo(-42, -312); g.quadraticCurveTo(-5, -300, 32, -312); g.stroke(); }
+};
+function heroFace(g, name) {       // 單位：原圖 4 倍座標，y 以原圖的布丁底部為 0
+  const f = FACES[name], [lx, ly] = f.look || [0, 0];
+  g.save(); g.translate(name === 'win' ? 0 : 34, 72);
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK;
   g.fillStyle = 'rgba(255,110,130,.75)';
-  for (const x of [-214, 206]) { g.beginPath(); g.ellipse(x, -272, 42, 18, 0, 0, 7); g.fill(); }
+  for (const x of [-214, 206]) { g.beginPath(); g.ellipse(x, -272, f.puff ? 58 : 42, f.puff ? 38 : 18, 0, 0, 7); g.fill(); }
   for (const x of [-190, 180]) {
     const s = x < 0 ? 1 : -1;
-    if (hurt) { g.lineWidth = 24; g.beginPath(); g.moveTo(x - 50 * s, -475); g.lineTo(x + 42 * s, -425); g.lineTo(x - 50 * s, -375); g.stroke(); }
-    else if (blink || e.state === 'win') { g.lineWidth = 24; g.beginPath(); g.arc(x, blink ? -440 : -395, 54, blink ? .3 : Math.PI + .25, blink ? 2.84 : -.25); g.stroke(); }
-    else {
-      g.fillStyle = INK; g.beginPath(); g.arc(x, -421, 71, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 20, -446, 30, 0, 7); g.arc(x - 24, -395, 13, 0, 7); g.fill();
-    }
-    g.lineWidth = 24; g.beginPath();
-    if (mad) { g.moveTo(x - 86 * s, -575); g.quadraticCurveTo(x + 10 * s, -545, x + 78 * s, -500); }
-    else { g.moveTo(x - 90, x < 0 ? -527 : -546); g.quadraticCurveTo(x - 4, -574, x + 86, x < 0 ? -546 : -527); }
-    g.stroke();
+    drawEye[f.eyes || 'dot'](g, x, -421, s, lx, ly);
+    if (name !== 'hurt') { g.lineWidth = 24; g.beginPath(); drawBrow[f.brow || 'mad'](g, x, s); g.stroke(); }
   }
-  g.lineWidth = 17; g.beginPath();
-  if (hurt) { g.ellipse(-5, -300, 34, 28, 0, 0, 7); g.fillStyle = '#7a2320'; g.fill(); g.stroke(); }
-  else {
-    const o = mad ? 1.25 : 1;
-    const m = new Path2D(), b = -334 + 62 * o;
-    m.moveTo(-76 * o, -334); m.lineTo(68 * o, -334); m.quadraticCurveTo(40 * o, b, -5, b); m.quadraticCurveTo(-50 * o, b, -76 * o, -334); m.closePath();
-    g.fillStyle = '#6d211c'; g.fill(m);
-    g.save(); g.clip(m); g.fillStyle = '#ff7d90'; g.beginPath(); g.ellipse(-5, b + 4 * o, 42, 24, 0, 0, 7); g.fill(); g.restore();
-    g.stroke(m);
-  }
+  g.lineWidth = 17; drawMouth[f.mouth](g);
   g.restore();
 }
 
 /* 彎曲拉長：把身體切成一片片，沿著從底部長出來的曲線排上去。底部不動，臉的下面拉得最長、彎得最多 */
 const SPINE = 26, BODY_LOW = 13, BODY_TALL = 810;      // 片數；原圖座標裡身體的底部和高度
-const bodyMad = [];                                   // 攻擊時的身體加表情，每個轉身角度畫好一次就重複用
-function madBody(spin = 0) {
-  const n = (Math.round(spin / Math.PI * 8) % 16 + 16) % 16;
-  if (bodyMad[n]) return bodyMad[n];
-  const c = bodyMad[n] = document.createElement('canvas'), g = c.getContext('2d'), a = .11 - n * Math.PI / 8, look = Math.cos(a);
+const bodyMad = {};                                   // 攻擊時的身體加表情，每種表情和轉身角度畫好一次就重複用
+function madBody(spin, face) {
+  const n = (Math.round(spin / Math.PI * 8) % 16 + 16) % 16, a = .11 - n * Math.PI / 8, look = Math.cos(a), key = n + (look > .15 ? face : '');
+  if (bodyMad[key]) return bodyMad[key];
+  const c = bodyMad[key] = document.createElement('canvas'), g = c.getContext('2d');
   c.width = 470; c.height = 440;
   g.scale(.5, .5); g.translate(470, 797);
   g.drawImage(IMG.body, -470, -797, 940, 880);
   g.globalCompositeOperation = 'source-atop';         // 臉轉到側面時不會超出身體
   if (n) { g.translate(330 * Math.sin(a), 0); g.scale(look, 1); g.translate(-34, 0); }
-  if (look > .15) heroFace(g, { state: 'atk', age: 0 });
+  if (look > .15) heroFace(g, face);
   return c;
 }
 // 水平旋轉：香菜和頭的高度不變，只有左右位置跟著角度變。high 高度，reach 頭伸多遠，leaf 香菜中心多遠，deep 透視的上下差
@@ -169,9 +231,9 @@ function texTri(g, img, E, uv, ps, clip) {
   g.drawImage(img, x, y, w, h, x, y, w, h);
   g.restore();
 }
-function drawBent(g, pts, flip, spin) {
+function drawBent(g, pts, flip, spin, face) {
   // 每一片分左右兩塊、每塊兩個三角形，用斜切變形貼圖，相鄰的邊會剛好對齊
-  const img = madBody(spin), rows = BODY_TALL / 2 / SPINE, low = (797 + BODY_LOW) / 2, half = 235, side = half * 2 * HK * flip;
+  const img = madBody(spin, face), rows = BODY_TALL / 2 / SPINE, low = (797 + BODY_LOW) / 2, half = 235, side = half * 2 * HK * flip;
   const at = (i, c) => { const q = pts[clamp(i, 0, SPINE)], out = i < 0 ? 6 * HK : i > SPINE ? -6 * HK : 0, d = c * side * q.w; return [q.x + Math.cos(q.a) * d - Math.sin(q.a) * out, q.y + Math.sin(q.a) * d + Math.cos(q.a) * out]; };
   const E = 1.5;                                 // 每塊多畫一點，蓋住接縫
   const tri = (uv, ps, clip) => texTri(g, img, E, uv, ps, clip);
@@ -196,8 +258,8 @@ function rimOf(img) {
   for (let y = 0; y < height; y++) { let x = width - 1; while (x > 0 && data[(y * width + x) * 4 + 3] < 128) x--; bodyRim.push(x); }
   return bodyRim;
 }
-function drawKick(g, p) {
-  const img = madBody(Math.PI / 8), rim = rimOf(img), low = 797 / 2, k = 2 * HK, cr = Math.cos(p.br), sr = Math.sin(p.br), row = 11, mid = 235;
+function drawKick(g, p, face) {
+  const img = madBody(Math.PI / 8, face), rim = rimOf(img), low = 797 / 2, k = 2 * HK, cr = Math.cos(p.br), sr = Math.sin(p.br), row = 11, mid = 235;
   const top = rim.findIndex(x => x > 0), end = rim.length - 1 - [...rim].reverse().findIndex(x => x > 0);
   const pull = v => { const d = Math.max(0, Math.abs(v - KICK.at) - KICK.blunt) / (v < KICK.at ? KICK.up : KICK.down); return d < 1 ? p.kick * KICK.long * (v < KICK.at ? 1 - d ** 1.25 : Math.cos(d * Math.PI / 2) ** 2) : 0; };
   const to = (u, v) => {                         // 往畫面的正前方拉，身體怎麼斜都一樣
@@ -280,12 +342,12 @@ function drawHero(g, e) {
   if (leaf.back) drawLeaf(g, p, leaf, min(p.lf));
   g.save();
   g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
-  if (bent) drawBent(g, bent, flip, p.at ? p.at(.4).spin : 0);
-  else if (p.kick > .05) drawKick(g, p);
+  if (bent) drawBent(g, bent, flip, p.at ? p.at(.4).spin : 0, faceOf(e));
+  else if (p.kick > .05) drawKick(g, p, faceOf(e));
   else {
     g.scale(p.qx * flip * HK, p.qy * HK);
     g.drawImage(IMG.body, -470, -797, 940, 880);
-    if (flip > 0) heroFace(g, e);
+    if (flip > 0) heroFace(g, faceOf(e));
   }
   g.restore();
   if (!leaf.back) drawLeaf(g, p, leaf, min(p.lf));

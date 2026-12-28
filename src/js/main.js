@@ -53,7 +53,8 @@ loadImages().then(() => {
   resize(); addEventListener('resize', resize);
   Input.init(canvas, toGame);
   Input.onPadLost = () => pause('手把斷線了，重新接上後按一下按鈕');
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Sound.ctx?.suspend(); } else Sound.ctx?.resume(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Sound.sleep(); } else Sound.wake(); });
+  addEventListener('pageshow', e => { if (e.persisted) Sound.wake(); });
   toTitle();
   Update.init();
   document.getElementById('load').remove();

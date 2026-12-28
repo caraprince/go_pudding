@@ -6,23 +6,39 @@ const Opt = { music: 6, sfx: 8, rumble: true, ...store.get('opt', {}) };
 const Sound = {
   ctx: null, song: null, step: 0, next: 0,
 
-  unlock() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const c = this.ctx = new AC({ latencyHint: 'interactive' });
-      const comp = c.createDynamicsCompressor();
-      comp.connect(c.destination);
-      this.mus = c.createGain(); this.fx = c.createGain();
-      this.mus.connect(comp); this.fx.connect(comp);
-      const n = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      this.volume();
-      setInterval(() => this.schedule(), 40);
-    }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+  // iPhone 的聲音有三個毛病：靜音模式會關掉 Web Audio；切到背景再回來會停在 interrupted；
+  // 或是狀態寫著 running 但時間不走。都在下一次點畫面時處理，修不好就整個重建
+  stale: false, stuck: 0, seen: -1, asked: 0,
+  unlock() {                                     // 一定要在點擊或按鍵的當下呼叫，瀏覽器才准許出聲
+    const c = this.ctx, late = c && c.state !== 'running' && this.asked && performance.now() - this.asked > 400;
+    if (!c || c.state === 'closed' || late || this.stuck > 12 || (this.stale && Device.ios)) this.build();
+    if (this.ctx && this.ctx.state !== 'running') { this.asked ||= performance.now(); this.ctx.resume().then(() => { this.asked = 0; }).catch(() => {}); }
   },
+  build() {
+    const AC = window.AudioContext || window.webkitAudioContext, old = this.ctx;
+    if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* 舊版 iOS 沒有 */ }   // 靜音模式也出聲，和影片一樣
+    if (old && old.state !== 'closed') old.close().catch(() => {});
+    const c = this.ctx = new AC({ latencyHint: 'interactive' });
+    const comp = c.createDynamicsCompressor();
+    comp.connect(c.destination);
+    this.mus = c.createGain(); this.fx = c.createGain();
+    this.mus.connect(comp); this.fx.connect(comp);
+    const n = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(comp); s.start();      // 點擊當下先播一格無聲，iOS 才會真的打開喇叭
+    this.stale = false; this.stuck = 0; this.seen = -1; this.asked = 0; this.next = 0;
+    this.volume();
+    this.timer ||= setInterval(() => { this.watch(); this.schedule(); }, 40);
+  },
+  watch() {                                      // 時間超過半秒沒有前進就是卡住了
+    if (!this.ready || document.hidden) { this.stuck = 0; return; }
+    this.stuck = this.ctx.currentTime === this.seen ? this.stuck + 1 : 0; this.seen = this.ctx.currentTime;
+  },
+  sleep() { this.ctx?.suspend().catch(() => {}); },
+  wake() { this.stale = !!this.ctx; if (this.ctx) { this.asked = 0; this.ctx.resume().catch(() => {}); } },
   get ready() { return this.ctx?.state === 'running'; },
+  get status() { return !this.ctx ? '未啟動' : this.stuck > 12 ? '卡住' : { running: '正常', suspended: '暫停', interrupted: '被系統中斷' }[this.ctx.state] || this.ctx.state; },
   volume() {
     store.set('opt', Opt);
     if (!this.ctx) return;

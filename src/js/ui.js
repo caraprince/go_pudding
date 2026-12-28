@@ -242,7 +242,7 @@ const Menu = {
   },
   version(g, m) {
     text(g, '版本資訊', W / 2, 50, 34, '#ffcf5a', { line: 8 });
-    text(g, `目前版本 v${CHANGELOG[0].v}，程式代碼 ${BUILD}`, W / 2, 90, 16, '#cbb8cf', { weight: 700 });
+    text(g, `目前版本 v${CHANGELOG[0].v}，程式代碼 ${BUILD}，聲音${Sound.status}`, W / 2, 90, 16, '#cbb8cf', { weight: 700 });
     const from = (m.page || 0) * this.perPage;
     CHANGELOG.slice(from, from + this.perPage).forEach((c, i) => {
       const y = 114 + i * 116;

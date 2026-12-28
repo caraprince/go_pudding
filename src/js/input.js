@@ -50,7 +50,7 @@ const Input = {
     addEventListener('blur', () => this.releaseAll());
 
     canvas.addEventListener('pointerdown', e => {
-      e.preventDefault(); window.focus(); Sound.unlock();
+      e.preventDefault(); window.focus(); if (e.pointerType === 'mouse') Sound.unlock();
       const p = toGame(e);
       this.menuDown = !!Menu.top || FullButton.hit(p);
       if (this.menuDown) { if (e.pointerType !== 'mouse') this.last = 'touch'; return; }
@@ -74,6 +74,7 @@ const Input = {
       const p = toGame(e);
       if (FullButton.hit(p)) goFull(); else this.clicks.push(p);
     });
+    canvas.addEventListener('touchend', () => Sound.unlock());
     canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
   },
