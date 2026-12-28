@@ -210,7 +210,7 @@ const Menu = {
     g.restore();
     text(g, '香菜布丁 夜市大亂鬥', 330, 272, 27, '#fff3d6', { line: 7 });
     text(g, '試玩版', 520, 306, 18, '#ffcf5a', { line: 5 });
-    text(g, '© 2026 caraprince', 24, H - 22, 15, '#cbb8cf', { align: 'left', weight: 700, line: 4 });
+    text(g, `© 2026 caraprince　版本 ${BUILD}`, 24, H - 22, 15, '#cbb8cf', { align: 'left', weight: 700, line: 4 });
     const pad = Input.padId !== null;
     text(g, pad ? '✔ 手把已連線' : '接上手把後按任意鈕就能使用', W - 24, H - 46, 16, pad ? '#a5e67a' : '#e8d6e6', { align: 'right', weight: 700, line: 4 });
     if (!Sound.ready) text(g, '點一下畫面或按任意鍵開啟聲音', W - 24, H - 22, 16, '#e8d6e6', { align: 'right', weight: 700, line: 4 });

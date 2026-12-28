@@ -6,13 +6,14 @@
       python src/build.py 其他路徑.html  寫到別的地方，先試看用
 """
 import base64
+import hashlib
 import json
 import sys
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else SRC.parent / 'index.html'
-SCRIPTS = ['core', 'audio', 'input', 'art', 'game', 'ui', 'main']
+SCRIPTS = ['core', 'audio', 'input', 'art', 'game', 'ui', 'update', 'main']
 
 
 def read(name):
@@ -35,5 +36,9 @@ for name in SCRIPTS:
         raise SystemExit(f'{name}.js 裡不能出現 </script')
     blocks.append(f'<script>\n{code}\n</script>')
 html = put(html, '<!--{{scripts}}-->', '\n'.join(blocks))
+build = hashlib.sha256(html.encode('utf-8')).hexdigest()[:7]      # 內容有變，版本就會變
+html = put(html, '{{build}}', build)
+if len(sys.argv) == 1:
+    (SRC.parent / 'version.json').write_text(json.dumps({'build': build}) + '\n', encoding='utf-8', newline='\n')
 OUT.write_text(html, encoding='utf-8', newline='\n')
-print(f'{len(html.encode("utf-8")) // 1024} KB -> {OUT}')
+print(f'版本 {build}，{len(html.encode("utf-8")) // 1024} KB -> {OUT}')

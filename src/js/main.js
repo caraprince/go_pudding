@@ -17,7 +17,7 @@ function pause(msg) { if (G.mode === 'play' && !Menu.top) { Menu.open('pause'); 
 function step() {                                             // 1/60 秒
   if (Menu.top) {
     Menu.step();
-    if (G.mode === 'title') { G.time++; G.hero.age++; }
+    if (G.mode === 'title') { Update.apply(); G.time++; G.hero.age++; }
     else if (G.mode === 'win' || G.mode === 'lose') stepGame();
   } else if (G.mode === 'play' && Input.pressed.pause) pause();
   else {
@@ -55,6 +55,7 @@ loadImages().then(() => {
   Input.onPadLost = () => pause('手把斷線了，重新接上後按一下按鈕');
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); Sound.ctx?.suspend(); } else Sound.ctx?.resume(); });
   toTitle();
+  Update.init();
   document.getElementById('load').remove();
   requestAnimationFrame(t => { last = t; frame(t); });
 }).catch(() => { document.getElementById('load').textContent = '圖片載入失敗，請重新整理'; });
