@@ -44,11 +44,11 @@ const SPRITES = {"body": "data:image/webp;base64,UklGRoxIAABXRUJQVlA4WAoAAAAQAAA
 'use strict';
 // 共用常數與小工具。選單和狀態列用 960×540 的座標；遊戲場景用 VW×VH 的座標，畫的時候縮小 ZOOM 倍。
 const W = 960, H = 540;
-const ZOOM = .75;                        // 視野：越小看得越遠、角色越小
+const ZOOM = .6;                         // 視野：越小看得越遠、角色越小
 const VW = W / ZOOM, VH = H / ZOOM;
-const GROUND = 404;                      // 路面上緣
-const LANE_Y = [450, 545, 660];          // 三條戰線的地面高度：後、中、前
-const LANE_S = [0.8, 1, 1.24];           // 越前面越大
+const GROUND = 420;                      // 路面上緣
+const LANE_Y = [470, 620, 825];          // 三條戰線的地面高度：後、中、前
+const LANE_S = [0.74, 1, 1.36];           // 越前面越大
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
 const INK = '#160f14';
 
@@ -649,13 +649,13 @@ const Bg = {
     if (Math.abs(scale - this.scale) < .01) return;
     this.scale = scale;
     let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    this.layers.sky = this.make(VW, 420, g => {
+    this.layers.sky = this.make(VW, 440, g => {
       const s = g.createLinearGradient(0, 0, 0, 410);
       s.addColorStop(0, '#1a1440'); s.addColorStop(.5, '#4b2766'); s.addColorStop(.82, '#b0486c'); s.addColorStop(1, '#f08a5a');
-      g.fillStyle = s; g.fillRect(0, 0, VW, 420);
-      for (let i = 0; i < 110; i++) { g.globalAlpha = .3 + R() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * VW, R() * 230, .5 + R() * 1.1, 0, 7); g.fill(); }
+      g.fillStyle = s; g.fillRect(0, 0, VW, 440);
+      for (let i = 0; i < 150; i++) { g.globalAlpha = .3 + R() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * VW, R() * 230, .5 + R() * 1.1, 0, 7); g.fill(); }
       g.globalAlpha = 1;
-      g.translate(230, 30);
+      g.translate(440, 40);
       const m = g.createRadialGradient(720, 92, 20, 720, 92, 130); m.addColorStop(0, 'rgba(255,236,180,.5)'); m.addColorStop(1, 'rgba(255,236,180,0)');
       g.fillStyle = m; g.fillRect(580, -40, 280, 270);
       g.fillStyle = '#ffeebb'; g.beginPath(); g.arc(720, 92, 33, 0, 7); g.fill();
@@ -678,12 +678,13 @@ const Bg = {
       const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#4d3a56'); s.addColorStop(.35, '#5d4660'); s.addColorStop(1, '#382a46');
       g.fillStyle = s; g.fillRect(0, 0, w, h);
       g.fillStyle = '#7a5f72'; g.fillRect(0, 0, w, 7); g.fillStyle = '#2b1f38'; g.fillRect(0, 7, w, 3);
-      for (let i = 0; i < 560; i++) { g.fillStyle = R() < .5 ? 'rgba(255,220,200,.07)' : 'rgba(20,8,30,.14)'; g.fillRect(R() * w, 14 + R() * h, 2 + R() * 5, 1.4); }
-      for (let i = 0; i < 6; i++) { const x = 90 + i * 175, y = 40 + R() * 230; g.fillStyle = 'rgba(255,160,110,.09)'; g.beginPath(); g.ellipse(x, y, 50 + R() * 30, 8 + R() * 5, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < 900; i++) { g.fillStyle = R() < .5 ? 'rgba(255,220,200,.07)' : 'rgba(20,8,30,.14)'; g.fillRect(R() * w, 14 + R() * h, 2 + R() * 5, 1.4); }
+      for (let i = 0; i < 6; i++) { const x = 90 + i * 175, y = 40 + R() * 390; g.fillStyle = 'rgba(255,160,110,.09)'; g.beginPath(); g.ellipse(x, y, 50 + R() * 30, 8 + R() * 5, 0, 0, 7); g.fill(); }
+      for (let y = 26, d = 17; y < h; y += d, d *= 1.27) { g.fillStyle = 'rgba(22,10,34,.2)'; g.fillRect(0, y, w, 1 + d * .035); }   // 越近越寬的磚縫，看得出遠近
       g.fillStyle = 'rgba(255,238,210,.13)';                                     // 戰線分隔
-      for (const [y, d] of [[90, 2.5], [194, 4]]) for (let x = 10; x < w; x += 70) g.fillRect(x, y, 38, d);
+      for (const [y, d] of [[124, 3], [300, 5.5]]) for (let x = 10; x < w; x += 70) g.fillRect(x, y, 38, d);
       g.strokeStyle = 'rgba(25,14,35,.6)'; g.lineWidth = 2.5; g.fillStyle = 'rgba(35,22,48,.5)';
-      g.translate(0, 36); g.beginPath(); g.ellipse(610, 106, 34, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(610 + i * 11 - 4, 99); g.lineTo(610 + i * 11 + 4, 113); } g.stroke();
+      g.translate(0, 94); g.beginPath(); g.ellipse(610, 106, 34, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(610 + i * 11 - 4, 99); g.lineTo(610 + i * 11 + 4, 113); } g.stroke();
     });
     this.layers.vig = this.make(W, H, g => {
       const v = g.createRadialGradient(W / 2, H * .55, 300, W / 2, H * .55, 640); v.addColorStop(0, 'rgba(15,5,30,0)'); v.addColorStop(1, 'rgba(15,5,30,.55)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
@@ -727,8 +728,8 @@ const Bg = {
   },
   draw(g, cam, t) {
     const L = this.layers;
-    g.drawImage(L.sky.c, 0, 0, VW, 420);
-    this.tile(g, L.city, cam * .25, 72);
+    g.drawImage(L.sky.c, 0, 0, VW, 440);
+    this.tile(g, L.city, cam * .25, 88);
     this.tile(g, L.stalls, cam, GROUND - 296);
     this.tile(g, L.ground, cam, GROUND);
     // 攤位光暈微微閃動
@@ -750,7 +751,7 @@ const Bg = {
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
-const HERO = { hp: 120, walk: 4.2, run: 7.6, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
+const HERO = { hp: 120, walk: 4.8, run: 8.8, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人 */
@@ -774,9 +775,9 @@ const MOVES = {
 
 const FOES = {
   spoon: { name: '湯匙兵', hp: 42, w: 46, h: 104, spd: 2.1, range: 78, wind: 26, act: [3, 8], rec: 30, dmg: 9, box: [0, 88, 0, 110], cool: [50, 120] },
-  chili: { name: '辣椒弟', hp: 34, w: 46, h: 88, spd: 2.3, range: 400, wind: 36, act: [4, 5], rec: 34, dmg: 10, cool: [80, 150] },
+  chili: { name: '辣椒弟', hp: 34, w: 46, h: 88, spd: 2.3, range: 480, wind: 36, act: [4, 5], rec: 34, dmg: 10, cool: [80, 150] },
   durian: { name: '榴槤大叔', hp: 170, w: 88, h: 98, spd: 1.4, range: 112, wind: 40, act: [4, 9], rec: 44, dmg: 18, box: [-20, 122, 0, 120], armor: 1, cool: [60, 110] },
-  boss: { name: '榴槤大王', hp: 580, w: 112, h: 132, spd: 1.7, range: 140, wind: 42, act: [4, 10], rec: 56, dmg: 17, box: [-30, 160, 0, 150], armor: 1, cool: [40, 80] }
+  boss: { name: '榴槤大王', hp: 540, w: 112, h: 132, spd: 1.7, range: 140, wind: 42, act: [4, 10], rec: 56, dmg: 17, box: [-30, 160, 0, 150], armor: 1, cool: [65, 120] }
 };
 
 // 關卡：走到 x 就鎖住畫面，打完一波再出下一波。[種類, 戰線, 從哪邊進場]
@@ -966,7 +967,7 @@ function stepHero(h) {
 
   if (canAct && h.laneReq && ground && !(h.hop && h.hop.t < h.hop.dur - 3)) {
     const n = h.lane + h.laneReq.d;
-    if (n >= 0 && n <= 2) { h.lane = n; h.inv = Math.max(h.inv, 18); Sound.play('lane'); fx('ring', { x: h.x, y: 2, z: h.z, r: 30, life: 12, flat: 1, color: '#ffe9c9' }); did('lane'); }
+    if (n >= 0 && n <= 2) { h.lane = n; h.inv = Math.max(h.inv, 19); Sound.play('lane'); fx('ring', { x: h.x, y: 2, z: h.z, r: 30, life: 12, flat: 1, color: '#ffe9c9' }); did('lane'); }
     h.laneReq = null;
   }
 
@@ -1018,7 +1019,7 @@ function stepHero(h) {
   }
   const [L, R] = bounds();
   h.x = clamp(h.x, L, R);
-  stepLane(h, 17, 78);
+  stepLane(h, 18, 104);
 }
 
 function stepAttack(h, dir) {
@@ -1037,7 +1038,7 @@ function stepAttack(h, dir) {
     }
   }
   if (h.move === 'magic' && t === 11) {
-    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: 11, life: 80, age: 0, hits: new Set() });
+    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: 11, life: 110, age: 0, hits: new Set() });
     burst(h.x + h.face * 40, 60, h.z, 8, ['#6fcf4a', '#a5e67a'], 5, { leaf: 1 });
   }
   if (h.move === 'copter') { if (t % 3 === 0) burst(h.x, h.y + 70, h.z, 2, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 8, { leaf: 1 }); if (t < 24) h.vy = Math.max(h.vy, 2.2); }
@@ -1135,15 +1136,15 @@ function stepFoe(f) {
   const same = f.lane === h.lane, alive = G.mode === 'play';
   switch (f.state) {
     case 'enter':
-      if (f.t > 0) { f.face = Math.sign(dx) || 1; f.vx = f.face * d.spd * 2.2; if (f.x > L + 40 && f.x < R - 40) setState(f, 'move'); }
+      if (f.t > 0) { f.face = Math.sign(dx) || 1; f.vx = f.face * d.spd * 2.8; if (f.x > L + 40 && f.x < R - 40) setState(f, 'move'); }
       break;
     case 'move': {
       f.face = dx > 0 ? 1 : -1;
       let v = 0;
       if (alive) {
-        const want = f.kind === 'chili' ? clamp(dist, 250, 500) : same ? d.range * .72 : 130 + f.slot * 50;
+        const want = f.kind === 'chili' ? clamp(dist, 300, 600) : same ? d.range * .72 : 130 + f.slot * 50;
         if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
-        if (!same && f.laneCool <= 0 && dist < 760) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
+        if (!same && f.laneCool <= 0 && dist < 900) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
         const crowd = G.foes.filter(o => o !== f && busy(o)).length;
         if (f.cool <= 0 && !f.hop && crowd < 2 && f.x > L && f.x < R) tryAttack(f, dist, same);
         for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
@@ -1168,7 +1169,7 @@ function stepFoe(f) {
   f.x += f.vx;
   if (f.y > 0 && f.state !== 'air') { f.vy -= GRAV; f.y = Math.max(0, f.y + f.vy); }
   if (f.state !== 'enter') f.x = clamp(f.x, L - 10, R + 10);
-  stepLane(f, f.kind === 'boss' ? 30 : f.kind === 'durian' ? 27 : 24, f.kind === 'boss' ? 60 : 72);
+  stepLane(f, f.kind === 'boss' ? 30 : f.kind === 'durian' ? 27 : 24, f.kind === 'boss' ? 80 : 96);
 }
 
 function tryAttack(f, dist, same) {
@@ -1198,7 +1199,7 @@ function runAttack(f, dx, L, R) {
     if (f.t % 4 === 0) fx('puff', { x: f.x - f.face * 40, y: 6, z: f.z, r: 14, life: 14 });
     if (!f.hit && near && overlap(f, [-10, d.w * .62, 0, d.h], h)) { const r = hurtHero(d.dmg, f.face, f, true); if (r) f.hit = true; if (r === 'parry') return; }
     if (f.x <= L + 6 && f.vx < 0 || f.x >= R - 6 && f.vx > 0) { shake(12); Sound.play('slam'); makeDizzy(f); }      // 撞牆會暈
-    else if (f.t > 175) setState(f, 'recover');
+    else if (f.t > 190) setState(f, 'recover');
     return;
   }
   if (f.atk === 'jump') {
@@ -1212,7 +1213,7 @@ function runAttack(f, dx, L, R) {
     return;
   }
   f.vx *= .84;
-  if (f.atk === 'fire') { if (f.t === 4) G.shots.push({ kind: 'fire', foe: true, src: f, x: f.x + f.face * 34, y: 30, z: f.lane, w: 34, h: 32, vx: f.face * 7, dmg: d.dmg, life: 160, age: 0, hits: new Set() }); }
+  if (f.atk === 'fire') { if (f.t === 4) G.shots.push({ kind: 'fire', foe: true, src: f, x: f.x + f.face * 34, y: 30, z: f.lane, w: 34, h: 32, vx: f.face * 8, dmg: d.dmg, life: 200, age: 0, hits: new Set() }); }
   else if (!f.hit && f.t >= d.act[0] && f.t <= d.act[1]) {
     if (f.atk === 'slam' && f.t === d.act[0]) { shake(8); Sound.play('slam'); fx('ring', { x: f.x + f.face * 70, y: 2, z: f.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); }
     if (near && overlap(f, d.box, h)) { const r = hurtHero(d.dmg, f.face, f, f.atk === 'slam'); if (r) f.hit = true; if (r === 'parry') return; }
@@ -1337,8 +1338,8 @@ function drawFx(g, f, cam) {
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
     case 'ring': g.strokeStyle = f.color; g.lineWidth = 7 * (1 - k); g.beginPath(); g.ellipse(0, 0, f.r * easeOut(k), f.r * .2 * easeOut(k), 0, 0, 7); g.stroke(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
-    case 'num': text(g, f.s, 0, 0, f.big ? 37 : 26, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
-    case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 30, f.color, { line: 6 }); break; }
+    case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
+    case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 36, f.color, { line: 6 }); break; }
     case 'wave': {
       const r = 130 + f.r * easeOut(k); g.globalAlpha = (1 - k) * .9;
       for (const d of [-1, 1]) { g.save(); g.scale(d, 1); g.beginPath(); g.moveTo(r - 150, 6); g.quadraticCurveTo(r - 60, -10, r - 34, -70 * (1 - k * .5)); g.quadraticCurveTo(r + 6, -84 * (1 - k * .5), r + 12, -40); g.quadraticCurveTo(r - 8, -46, r + 6, 6); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ffcf7d'; g.stroke(); g.restore(); }

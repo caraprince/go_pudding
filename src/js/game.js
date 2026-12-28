@@ -5,7 +5,7 @@
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
-const HERO = { hp: 120, walk: 4.2, run: 7.6, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
+const HERO = { hp: 120, walk: 4.8, run: 8.8, jump: 12.4, jump2: 10.4, w: 64, h: 86 };
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人 */
@@ -29,9 +29,9 @@ const MOVES = {
 
 const FOES = {
   spoon: { name: '湯匙兵', hp: 42, w: 46, h: 104, spd: 2.1, range: 78, wind: 26, act: [3, 8], rec: 30, dmg: 9, box: [0, 88, 0, 110], cool: [50, 120] },
-  chili: { name: '辣椒弟', hp: 34, w: 46, h: 88, spd: 2.3, range: 400, wind: 36, act: [4, 5], rec: 34, dmg: 10, cool: [80, 150] },
+  chili: { name: '辣椒弟', hp: 34, w: 46, h: 88, spd: 2.3, range: 480, wind: 36, act: [4, 5], rec: 34, dmg: 10, cool: [80, 150] },
   durian: { name: '榴槤大叔', hp: 170, w: 88, h: 98, spd: 1.4, range: 112, wind: 40, act: [4, 9], rec: 44, dmg: 18, box: [-20, 122, 0, 120], armor: 1, cool: [60, 110] },
-  boss: { name: '榴槤大王', hp: 580, w: 112, h: 132, spd: 1.7, range: 140, wind: 42, act: [4, 10], rec: 56, dmg: 17, box: [-30, 160, 0, 150], armor: 1, cool: [40, 80] }
+  boss: { name: '榴槤大王', hp: 540, w: 112, h: 132, spd: 1.7, range: 140, wind: 42, act: [4, 10], rec: 56, dmg: 17, box: [-30, 160, 0, 150], armor: 1, cool: [65, 120] }
 };
 
 // 關卡：走到 x 就鎖住畫面，打完一波再出下一波。[種類, 戰線, 從哪邊進場]
@@ -221,7 +221,7 @@ function stepHero(h) {
 
   if (canAct && h.laneReq && ground && !(h.hop && h.hop.t < h.hop.dur - 3)) {
     const n = h.lane + h.laneReq.d;
-    if (n >= 0 && n <= 2) { h.lane = n; h.inv = Math.max(h.inv, 18); Sound.play('lane'); fx('ring', { x: h.x, y: 2, z: h.z, r: 30, life: 12, flat: 1, color: '#ffe9c9' }); did('lane'); }
+    if (n >= 0 && n <= 2) { h.lane = n; h.inv = Math.max(h.inv, 19); Sound.play('lane'); fx('ring', { x: h.x, y: 2, z: h.z, r: 30, life: 12, flat: 1, color: '#ffe9c9' }); did('lane'); }
     h.laneReq = null;
   }
 
@@ -273,7 +273,7 @@ function stepHero(h) {
   }
   const [L, R] = bounds();
   h.x = clamp(h.x, L, R);
-  stepLane(h, 17, 78);
+  stepLane(h, 18, 104);
 }
 
 function stepAttack(h, dir) {
@@ -292,7 +292,7 @@ function stepAttack(h, dir) {
     }
   }
   if (h.move === 'magic' && t === 11) {
-    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: 11, life: 80, age: 0, hits: new Set() });
+    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: 11, life: 110, age: 0, hits: new Set() });
     burst(h.x + h.face * 40, 60, h.z, 8, ['#6fcf4a', '#a5e67a'], 5, { leaf: 1 });
   }
   if (h.move === 'copter') { if (t % 3 === 0) burst(h.x, h.y + 70, h.z, 2, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 8, { leaf: 1 }); if (t < 24) h.vy = Math.max(h.vy, 2.2); }
@@ -390,15 +390,15 @@ function stepFoe(f) {
   const same = f.lane === h.lane, alive = G.mode === 'play';
   switch (f.state) {
     case 'enter':
-      if (f.t > 0) { f.face = Math.sign(dx) || 1; f.vx = f.face * d.spd * 2.2; if (f.x > L + 40 && f.x < R - 40) setState(f, 'move'); }
+      if (f.t > 0) { f.face = Math.sign(dx) || 1; f.vx = f.face * d.spd * 2.8; if (f.x > L + 40 && f.x < R - 40) setState(f, 'move'); }
       break;
     case 'move': {
       f.face = dx > 0 ? 1 : -1;
       let v = 0;
       if (alive) {
-        const want = f.kind === 'chili' ? clamp(dist, 250, 500) : same ? d.range * .72 : 130 + f.slot * 50;
+        const want = f.kind === 'chili' ? clamp(dist, 300, 600) : same ? d.range * .72 : 130 + f.slot * 50;
         if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
-        if (!same && f.laneCool <= 0 && dist < 760) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
+        if (!same && f.laneCool <= 0 && dist < 900) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
         const crowd = G.foes.filter(o => o !== f && busy(o)).length;
         if (f.cool <= 0 && !f.hop && crowd < 2 && f.x > L && f.x < R) tryAttack(f, dist, same);
         for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
@@ -423,7 +423,7 @@ function stepFoe(f) {
   f.x += f.vx;
   if (f.y > 0 && f.state !== 'air') { f.vy -= GRAV; f.y = Math.max(0, f.y + f.vy); }
   if (f.state !== 'enter') f.x = clamp(f.x, L - 10, R + 10);
-  stepLane(f, f.kind === 'boss' ? 30 : f.kind === 'durian' ? 27 : 24, f.kind === 'boss' ? 60 : 72);
+  stepLane(f, f.kind === 'boss' ? 30 : f.kind === 'durian' ? 27 : 24, f.kind === 'boss' ? 80 : 96);
 }
 
 function tryAttack(f, dist, same) {
@@ -453,7 +453,7 @@ function runAttack(f, dx, L, R) {
     if (f.t % 4 === 0) fx('puff', { x: f.x - f.face * 40, y: 6, z: f.z, r: 14, life: 14 });
     if (!f.hit && near && overlap(f, [-10, d.w * .62, 0, d.h], h)) { const r = hurtHero(d.dmg, f.face, f, true); if (r) f.hit = true; if (r === 'parry') return; }
     if (f.x <= L + 6 && f.vx < 0 || f.x >= R - 6 && f.vx > 0) { shake(12); Sound.play('slam'); makeDizzy(f); }      // 撞牆會暈
-    else if (f.t > 175) setState(f, 'recover');
+    else if (f.t > 190) setState(f, 'recover');
     return;
   }
   if (f.atk === 'jump') {
@@ -467,7 +467,7 @@ function runAttack(f, dx, L, R) {
     return;
   }
   f.vx *= .84;
-  if (f.atk === 'fire') { if (f.t === 4) G.shots.push({ kind: 'fire', foe: true, src: f, x: f.x + f.face * 34, y: 30, z: f.lane, w: 34, h: 32, vx: f.face * 7, dmg: d.dmg, life: 160, age: 0, hits: new Set() }); }
+  if (f.atk === 'fire') { if (f.t === 4) G.shots.push({ kind: 'fire', foe: true, src: f, x: f.x + f.face * 34, y: 30, z: f.lane, w: 34, h: 32, vx: f.face * 8, dmg: d.dmg, life: 200, age: 0, hits: new Set() }); }
   else if (!f.hit && f.t >= d.act[0] && f.t <= d.act[1]) {
     if (f.atk === 'slam' && f.t === d.act[0]) { shake(8); Sound.play('slam'); fx('ring', { x: f.x + f.face * 70, y: 2, z: f.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); }
     if (near && overlap(f, d.box, h)) { const r = hurtHero(d.dmg, f.face, f, f.atk === 'slam'); if (r) f.hit = true; if (r === 'parry') return; }

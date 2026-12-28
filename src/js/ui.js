@@ -62,8 +62,8 @@ function drawFx(g, f, cam) {
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
     case 'ring': g.strokeStyle = f.color; g.lineWidth = 7 * (1 - k); g.beginPath(); g.ellipse(0, 0, f.r * easeOut(k), f.r * .2 * easeOut(k), 0, 0, 7); g.stroke(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
-    case 'num': text(g, f.s, 0, 0, f.big ? 37 : 26, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
-    case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 30, f.color, { line: 6 }); break; }
+    case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
+    case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 36, f.color, { line: 6 }); break; }
     case 'wave': {
       const r = 130 + f.r * easeOut(k); g.globalAlpha = (1 - k) * .9;
       for (const d of [-1, 1]) { g.save(); g.scale(d, 1); g.beginPath(); g.moveTo(r - 150, 6); g.quadraticCurveTo(r - 60, -10, r - 34, -70 * (1 - k * .5)); g.quadraticCurveTo(r + 6, -84 * (1 - k * .5), r + 12, -40); g.quadraticCurveTo(r - 8, -46, r + 6, 6); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ffcf7d'; g.stroke(); g.restore(); }

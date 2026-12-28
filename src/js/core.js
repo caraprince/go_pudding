@@ -3,11 +3,11 @@
 'use strict';
 // 共用常數與小工具。選單和狀態列用 960×540 的座標；遊戲場景用 VW×VH 的座標，畫的時候縮小 ZOOM 倍。
 const W = 960, H = 540;
-const ZOOM = .75;                        // 視野：越小看得越遠、角色越小
+const ZOOM = .6;                         // 視野：越小看得越遠、角色越小
 const VW = W / ZOOM, VH = H / ZOOM;
-const GROUND = 404;                      // 路面上緣
-const LANE_Y = [450, 545, 660];          // 三條戰線的地面高度：後、中、前
-const LANE_S = [0.8, 1, 1.24];           // 越前面越大
+const GROUND = 420;                      // 路面上緣
+const LANE_Y = [470, 620, 825];          // 三條戰線的地面高度：後、中、前
+const LANE_S = [0.74, 1, 1.36];           // 越前面越大
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
 const INK = '#160f14';
 

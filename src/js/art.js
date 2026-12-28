@@ -242,13 +242,13 @@ const Bg = {
     if (Math.abs(scale - this.scale) < .01) return;
     this.scale = scale;
     let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    this.layers.sky = this.make(VW, 420, g => {
+    this.layers.sky = this.make(VW, 440, g => {
       const s = g.createLinearGradient(0, 0, 0, 410);
       s.addColorStop(0, '#1a1440'); s.addColorStop(.5, '#4b2766'); s.addColorStop(.82, '#b0486c'); s.addColorStop(1, '#f08a5a');
-      g.fillStyle = s; g.fillRect(0, 0, VW, 420);
-      for (let i = 0; i < 110; i++) { g.globalAlpha = .3 + R() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * VW, R() * 230, .5 + R() * 1.1, 0, 7); g.fill(); }
+      g.fillStyle = s; g.fillRect(0, 0, VW, 440);
+      for (let i = 0; i < 150; i++) { g.globalAlpha = .3 + R() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * VW, R() * 230, .5 + R() * 1.1, 0, 7); g.fill(); }
       g.globalAlpha = 1;
-      g.translate(230, 30);
+      g.translate(440, 40);
       const m = g.createRadialGradient(720, 92, 20, 720, 92, 130); m.addColorStop(0, 'rgba(255,236,180,.5)'); m.addColorStop(1, 'rgba(255,236,180,0)');
       g.fillStyle = m; g.fillRect(580, -40, 280, 270);
       g.fillStyle = '#ffeebb'; g.beginPath(); g.arc(720, 92, 33, 0, 7); g.fill();
@@ -271,12 +271,13 @@ const Bg = {
       const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#4d3a56'); s.addColorStop(.35, '#5d4660'); s.addColorStop(1, '#382a46');
       g.fillStyle = s; g.fillRect(0, 0, w, h);
       g.fillStyle = '#7a5f72'; g.fillRect(0, 0, w, 7); g.fillStyle = '#2b1f38'; g.fillRect(0, 7, w, 3);
-      for (let i = 0; i < 560; i++) { g.fillStyle = R() < .5 ? 'rgba(255,220,200,.07)' : 'rgba(20,8,30,.14)'; g.fillRect(R() * w, 14 + R() * h, 2 + R() * 5, 1.4); }
-      for (let i = 0; i < 6; i++) { const x = 90 + i * 175, y = 40 + R() * 230; g.fillStyle = 'rgba(255,160,110,.09)'; g.beginPath(); g.ellipse(x, y, 50 + R() * 30, 8 + R() * 5, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < 900; i++) { g.fillStyle = R() < .5 ? 'rgba(255,220,200,.07)' : 'rgba(20,8,30,.14)'; g.fillRect(R() * w, 14 + R() * h, 2 + R() * 5, 1.4); }
+      for (let i = 0; i < 6; i++) { const x = 90 + i * 175, y = 40 + R() * 390; g.fillStyle = 'rgba(255,160,110,.09)'; g.beginPath(); g.ellipse(x, y, 50 + R() * 30, 8 + R() * 5, 0, 0, 7); g.fill(); }
+      for (let y = 26, d = 17; y < h; y += d, d *= 1.27) { g.fillStyle = 'rgba(22,10,34,.2)'; g.fillRect(0, y, w, 1 + d * .035); }   // 越近越寬的磚縫，看得出遠近
       g.fillStyle = 'rgba(255,238,210,.13)';                                     // 戰線分隔
-      for (const [y, d] of [[90, 2.5], [194, 4]]) for (let x = 10; x < w; x += 70) g.fillRect(x, y, 38, d);
+      for (const [y, d] of [[124, 3], [300, 5.5]]) for (let x = 10; x < w; x += 70) g.fillRect(x, y, 38, d);
       g.strokeStyle = 'rgba(25,14,35,.6)'; g.lineWidth = 2.5; g.fillStyle = 'rgba(35,22,48,.5)';
-      g.translate(0, 36); g.beginPath(); g.ellipse(610, 106, 34, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(610 + i * 11 - 4, 99); g.lineTo(610 + i * 11 + 4, 113); } g.stroke();
+      g.translate(0, 94); g.beginPath(); g.ellipse(610, 106, 34, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(610 + i * 11 - 4, 99); g.lineTo(610 + i * 11 + 4, 113); } g.stroke();
     });
     this.layers.vig = this.make(W, H, g => {
       const v = g.createRadialGradient(W / 2, H * .55, 300, W / 2, H * .55, 640); v.addColorStop(0, 'rgba(15,5,30,0)'); v.addColorStop(1, 'rgba(15,5,30,.55)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
@@ -320,8 +321,8 @@ const Bg = {
   },
   draw(g, cam, t) {
     const L = this.layers;
-    g.drawImage(L.sky.c, 0, 0, VW, 420);
-    this.tile(g, L.city, cam * .25, 72);
+    g.drawImage(L.sky.c, 0, 0, VW, 440);
+    this.tile(g, L.city, cam * .25, 88);
     this.tile(g, L.stalls, cam, GROUND - 296);
     this.tile(g, L.ground, cam, GROUND);
     // 攤位光暈微微閃動
