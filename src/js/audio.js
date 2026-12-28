@@ -57,6 +57,7 @@ const Sound = {
     jump2() { this.tone('sine', 420, 900, .15, .3); this.hiss('highpass', 3000, 6000, .1, .08); },
     land() { this.tone('sine', 170, 80, .08, .3); },
     slide() { this.hiss('bandpass', 1500, 500, .32, .22, 0, undefined, .8); this.tone('sine', 300, 190, .2, .12); },
+    boing() { this.tone('sine', 130, 330, .12, .5); this.tone('triangle', 300, 150, .2, .25, .1); },
     lane() { this.hiss('bandpass', 900, 1800, .08, .18); this.tone('sine', 330, 440, .07, .16); },
     leaf() { this.hiss('bandpass', 1800, 5200, .2, .3); this.tone('triangle', 700, 1500, .16, .22); },
     fire() { this.hiss('lowpass', 500, 2200, .25, .4); this.tone('sawtooth', 180, 90, .2, .12); },
