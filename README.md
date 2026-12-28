@@ -34,7 +34,9 @@
 python src/build.py
 ```
 
-會同時產生 `index.html` 和 `version.json`，兩個要一起推上 GitHub，加到手機主畫面的版本才會知道有更新。標題畫面左下角會顯示目前的版本。
+會同時產生 `index.html` 和 `version.json`，兩個要一起推上 GitHub，加到手機主畫面的版本才會知道有更新。
+
+每次發布前，先在 `src/changelog.json` 最前面加一筆版本號、日期和更新內容（每版最多兩條，一條 30 字以內）。標題畫面左下角的版本和「版本資訊」頁都從這裡來。
 
 | 檔案 | 內容 |
 |---|---|
@@ -43,6 +45,7 @@ python src/build.py
 | `src/js/ui.js` | 場景、狀態列、選單 |
 | `src/js/input.js` | 手把、鍵盤、觸控 |
 | `src/js/audio.js` | 即時合成的音效和音樂 |
+| `src/changelog.json` | 版本號、日期和更新內容 |
 | `src/js/update.js` | 自動更新：開啟遊戲或從背景切回來時，比對 `version.json`，有新版就在標題畫面重新載入 |
 | `src/js/core.js`、`src/js/main.js` | 共用工具、主迴圈 |
 | `src/art/香菜布丁.png` | 主角原圖 |

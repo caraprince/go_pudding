@@ -134,7 +134,8 @@ function drawTouch(g) {
 const Menu = {
   stack: [], hot: [],
   get top() { return this.stack[this.stack.length - 1]; },
-  open(name) { this.stack.push({ name, i: 0, col: 0, t: 0 }); },
+  perPage: 3,
+  open(name) { this.stack.push({ name, i: name === 'version' ? 1 : 0, col: 0, t: 0 }); },
   close() { this.stack.pop(); if (!this.stack.length && G.mode === 'title') this.open('title'); },
   reset(name) { this.stack = []; if (name) this.open(name); },
 
@@ -145,11 +146,15 @@ const Menu = {
       { t: '手把震動', v: Opt.rumble ? '開' : '關', go() { Opt.rumble = !Opt.rumble; Sound.volume(); }, side() { this.go(); } },
       ...(Device.installed ? [] : [{ t: document.fullscreenElement ? '離開全螢幕' : '全螢幕', go: goFull }])
     ];
-    if (m.name === 'title') return [{ t: '開始遊戲', go: () => { this.reset(); startGame(); } }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }];
+    if (m.name === 'title') return [{ t: '開始遊戲', go: () => { this.reset(); startGame(); } }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '版本資訊', go: () => this.open('version') }];
     if (m.name === 'options') return [...common, { t: '返回', go: () => this.close() }];
     if (m.name === 'pause') return [{ t: '繼續', go: () => this.close() }, ...common, { t: '重新開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'lose') return [{ t: '從這一區再挑戰', go: () => { this.reset(); const s = G.stat; s.retry++; startGame(G.zone, s); } }, { t: '從頭開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'win') return [{ t: '再玩一次', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
+    if (m.name === 'version') {
+      const last = Math.ceil(CHANGELOG.length / this.perPage) - 1, turn = d => { m.page = clamp((m.page || 0) + d, 0, last); };
+      return [{ t: '較新', go: () => turn(-1), side: turn, off: !m.page }, { t: '返回', go: () => this.close(), side: turn }, { t: '較舊', go: () => turn(1), side: turn, off: (m.page || 0) === last }];
+    }
     if (m.name === 'help' || m.name === 'ios') return [{ t: '返回', go: () => this.close() }];
     if (m.name === 'keys') return [...ACTIONS.map(([a, t]) => ({ t, a })), { t: '恢復預設', go: () => Input.resetBinds() }, { t: '返回', go: () => this.close() }];
     return [];
@@ -183,15 +188,16 @@ const Menu = {
       if (on) { g.fillStyle = '#ffcf5a'; rr(g, x, y, w, h, h / 2); g.fill(); }
       text(g, it.t, it.v ? x + 24 : x + w / 2, y + h / 2 + 1, size, on ? INK : '#fff3d6', { align: it.v ? 'left' : 'center', line: on ? 0 : 4 });
       if (it.v) text(g, it.v, x + w - 24, y + h / 2 + 1, size * .85, on ? INK : '#ffcf5a', { align: 'right' });
-      this.hot.push({ x, y, w, h, i });
+      this.hot.push({ x, y: y - 2, w, h: h + 4, i });      // 項目之間不留點不到的縫
     };
     if (m.name === 'title') FullButton.draw(g);
     if (m.name === 'keys') this.keys(g, m, items);
+    else if (m.name === 'version') { this.version(g, m); items.forEach((it, i) => { g.save(); if (it.off) g.globalAlpha *= .3; row(it, i, W / 2 - 270 + i * 190, 474, 160, 42, 20); g.restore(); }); }
     else if (m.name === 'ios') { this.ios(g); row(items[0], 0, W / 2 - 90, 462, 180, 42, 20); }
     else if (m.name === 'help') { this.help(g); row(items[0], 0, W / 2 - 90, 480, 180, 40, 20); }
     else {
       let y = 0, w = 320, rh = 44, x = W / 2 - w / 2;
-      if (m.name === 'title') { y = 340; w = 230; x = 90; }
+      if (m.name === 'title') { y = 320; w = 230; x = 90; rh = 40; }
       else if (m.name === 'win') { this.result(g); y = 410; }
       else if (m.name === 'lose') { text(g, '布丁塌了…', W / 2, 170, 60, '#ffb39a', { line: 10 }); y = 270; }
       else { text(g, m.name === 'pause' ? '暫停' : '設定', W / 2, 62, 38, '#ffcf5a', { line: 8 }); y = 104; rh = 41; if (m.msg) text(g, m.msg, W / 2, 522, 17, '#ffb39a', { weight: 700 }); }
@@ -210,7 +216,7 @@ const Menu = {
     g.restore();
     text(g, '香菜布丁 夜市大亂鬥', 330, 272, 27, '#fff3d6', { line: 7 });
     text(g, '試玩版', 520, 306, 18, '#ffcf5a', { line: 5 });
-    text(g, `© 2026 caraprince　版本 ${BUILD}`, 24, H - 22, 15, '#cbb8cf', { align: 'left', weight: 700, line: 4 });
+    text(g, `© 2026 caraprince　v${CHANGELOG[0].v}（${CHANGELOG[0].date}）`, 24, H - 22, 15, '#cbb8cf', { align: 'left', weight: 700, line: 4 });
     const pad = Input.padId !== null;
     text(g, pad ? '✔ 手把已連線' : '接上手把後按任意鈕就能使用', W - 24, H - 46, 16, pad ? '#a5e67a' : '#e8d6e6', { align: 'right', weight: 700, line: 4 });
     if (!Sound.ready) text(g, '點一下畫面或按任意鍵開啟聲音', W - 24, H - 22, 16, '#e8d6e6', { align: 'right', weight: 700, line: 4 });
@@ -223,6 +229,18 @@ const Menu = {
     const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['香菜衝刺', `奔跑中 ${l}`], ['布丁滾滾', `奔跑中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 122 + i * 38; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 17, w, 35, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };
     col(left, 52, 416, '#a5e67a', '基本'); col(right, 504, 428, '#ff9a6a', '招式');
+  },
+  version(g, m) {
+    text(g, '版本資訊', W / 2, 50, 34, '#ffcf5a', { line: 8 });
+    text(g, `目前版本 v${CHANGELOG[0].v}，程式代碼 ${BUILD}`, W / 2, 90, 16, '#cbb8cf', { weight: 700 });
+    const from = (m.page || 0) * this.perPage;
+    CHANGELOG.slice(from, from + this.perPage).forEach((c, i) => {
+      const y = 114 + i * 116;
+      g.fillStyle = 'rgba(255,255,255,.07)'; rr(g, 130, y, 700, 106, 14); g.fill();
+      text(g, 'v' + c.v, 156, y + 26, 24, from + i ? '#ffdf9a' : '#a5e67a', { align: 'left' });
+      text(g, from + i ? c.date : c.date + '　最新', 220, y + 27, 16, '#cbb8cf', { align: 'left', weight: 700 });
+      c.notes.forEach((s, k) => text(g, '・' + s, 156, y + 56 + k * 27, 18, '#fff3d6', { align: 'left', weight: 700 }));
+    });
   },
   ios(g) {
     text(g, '在 iPhone、iPad 上全螢幕玩', W / 2, 62, 34, '#ffcf5a', { line: 8 });
