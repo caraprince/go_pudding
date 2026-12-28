@@ -8,7 +8,7 @@ function resize() {
   canvas.style.width = W * s + 'px'; canvas.style.height = H * s + 'px';
   const k = clamp(s * (devicePixelRatio || 1), 1, 2.5);       // 太高解析度只會變慢，看不出差別
   canvas.width = Math.round(W * k); canvas.height = Math.round(H * k);
-  Bg.build(k);
+  Bg.build(k * ZOOM);
 }
 const toGame = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
 
@@ -31,7 +31,7 @@ function step() {                                             // 1/60 秒
 function render() {
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   if (G.mode === 'title') {
-    Bg.draw(ctx, G.time * .5, G.time); ctx.drawImage(Bg.layers.vig.c, 0, 0, W, H);
+    ctx.save(); ctx.scale(ZOOM, ZOOM); Bg.draw(ctx, G.time * .5, G.time); ctx.restore(); ctx.drawImage(Bg.layers.vig.c, 0, 0, W, H);
     ctx.save(); ctx.translate(710, 478); ctx.fillStyle = 'rgba(12,4,22,.45)'; ctx.beginPath(); ctx.ellipse(0, 0, 150, 22, 0, 0, 7); ctx.fill();
     ctx.scale(2.5, 2.5); drawHero(ctx, G.hero); ctx.restore();
   } else { drawWorld(ctx); drawHud(ctx); if (!Menu.top) drawTouch(ctx); }

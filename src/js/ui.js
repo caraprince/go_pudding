@@ -6,19 +6,19 @@
 /* ───── 遊戲場景 ───── */
 function drawWorld(g) {
   const cam = G.cam, sx = rand(-1, 1) * G.shake * .7, sy = rand(-1, 1) * G.shake * .7;
-  g.save(); g.translate(sx, sy);
+  g.save(); g.scale(ZOOM, ZOOM); g.translate(sx, sy);
   Bg.draw(g, cam, G.time);
-  if (G.dark > 0) { G.dark--; g.fillStyle = `rgba(20,4,30,${Math.min(.6, G.dark / 30)})`; g.fillRect(-20, -20, W + 40, H + 40); }
-  const at = (o, fn, y = o.y) => { g.save(); g.translate(o.x - cam, groundY(o.z) - y); const s = laneScale(o.z); g.scale(s, s); fn(); g.restore(); };
+  if (G.dark > 0) { G.dark--; g.fillStyle = `rgba(20,4,30,${Math.min(.6, G.dark / 30)})`; g.fillRect(-20, -20, VW + 40, VH + 40); }
+  const at = (o, fn, y = (o.y || 0) + (o.hopY || 0)) => { g.save(); g.translate(o.x - cam, groundY(o.z) - y); const s = laneScale(o.z); g.scale(s, s); fn(); g.restore(); };
   const h = G.hero, all = [...G.foes, ...G.items, ...G.shots, h];
   g.fillStyle = 'rgba(12,4,22,.42)';
-  for (const e of all) { const k = clamp(1 - (e.y || 0) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
+  for (const e of all) { const k = clamp(1 - ((e.y || 0) + (e.hopY || 0) * 1.6) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
   for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 150, 24, 0, 0, 7); g.stroke(); }
   for (const f of G.fx) if (f.flat) drawFx(g, f, cam);
-  if (h.laneT > 0 || G.hint === 1) { g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.z) - 22, W, 44); }
+  if (h.hop || G.hint === 1) { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
   all.sort((a, b) => a.z - b.z || (a.hero ? 1 : 0) - (b.hero ? 1 : 0));
   for (const e of all) {
-    if (e.hero) { if (e.inv > 0 && e.state === 'free' && !(e.laneT > 0) && G.time % 6 < 3) continue; at(e, () => { if (e.state === 'atk' && e.move === 'ult') { aura(g, e); } drawHero(g, e); }); }
+    if (e.hero) { if (e.inv > 0 && e.state === 'free' && !e.hop && G.time % 6 < 3) continue; at(e, () => { if (e.state === 'atk' && e.move === 'ult') { aura(g, e); } drawHero(g, e); }); }
     else if (e.d) at(e, () => {
       if (e.state === 'dead' && G.time % 6 < 3) return;
       const jit = G.stop > 0 && e.flash > 0 ? (G.time % 2 ? 3 : -3) : 0;
@@ -62,8 +62,8 @@ function drawFx(g, f, cam) {
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
     case 'ring': g.strokeStyle = f.color; g.lineWidth = 7 * (1 - k); g.beginPath(); g.ellipse(0, 0, f.r * easeOut(k), f.r * .2 * easeOut(k), 0, 0, 7); g.stroke(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
-    case 'num': text(g, f.s, 0, 0, f.big ? 30 : 21, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
-    case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 24, f.color, { line: 6 }); break; }
+    case 'num': text(g, f.s, 0, 0, f.big ? 37 : 26, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
+    case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 30, f.color, { line: 6 }); break; }
     case 'wave': {
       const r = 130 + f.r * easeOut(k); g.globalAlpha = (1 - k) * .9;
       for (const d of [-1, 1]) { g.save(); g.scale(d, 1); g.beginPath(); g.moveTo(r - 150, 6); g.quadraticCurveTo(r - 60, -10, r - 34, -70 * (1 - k * .5)); g.quadraticCurveTo(r + 6, -84 * (1 - k * .5), r + 12, -40); g.quadraticCurveTo(r - 8, -46, r + 6, 6); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ffcf7d'; g.stroke(); g.restore(); }
@@ -90,7 +90,7 @@ function bar(g, x, y, w, h, v, c0, c1, ghost) {
 function drawHud(g) {
   const h = G.hero, v = h.hp / h.hpMax;
   HUD.hp = v > HUD.hp ? v : Math.max(v, HUD.hp - .006);
-  g.save(); g.beginPath(); g.arc(48, 46, 32, 0, 7); g.fillStyle = '#ffcf7d'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); g.clip(); g.translate(48, 82); g.scale(.62, .62); drawHero(g, { ...h, face: 1, state: ['hurt', 'air', 'down', 'dead'].includes(h.state) ? 'hurt' : 'portrait', t: 30, y: 0, vx: 0, squash: 0 }); g.restore();
+  g.save(); g.beginPath(); g.arc(48, 46, 32, 0, 7); g.fillStyle = '#ffcf7d'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); g.clip(); g.translate(48, 82); g.scale(.62, .62); drawHero(g, { ...h, face: 1, state: ['hurt', 'air', 'down', 'dead'].includes(h.state) ? 'hurt' : 'portrait', t: 30, y: 0, vx: 0, squash: 0, hop: null, hopY: 0 }); g.restore();
   text(g, '香菜布丁', 92, 21, 16, '#fff', { align: 'left', line: 4 });
   bar(g, 92, 34, 250, 16, v, v < .3 ? '#ff8a6a' : '#ffd98a', v < .3 ? '#e2392e' : '#f08a2c', HUD.hp);
   const full = h.mp >= 100, bad = h.noMp > 0 && h.noMp % 8 > 3;
@@ -100,11 +100,11 @@ function drawHud(g) {
 
   if (G.boss && G.boss.hp > 0 && G.boss.t > 0) {
     const b = clamp(G.boss.hp / G.boss.hpMax, 0, 1); HUD.boss = b > HUD.boss ? b : Math.max(b, HUD.boss - .004);
-    text(g, '榴槤大王', W / 2, H - 41, 18, '#ffe08a', { line: 5 }); bar(g, W / 2 - 230, H - 26, 460, 13, b, '#d6e25a', '#7d9a22', HUD.boss);
+    text(g, '榴槤大王', 884, 21, 16, '#ffe08a', { align: 'right', line: 4 }); bar(g, 484, 34, 400, 16, b, '#d6e25a', '#7d9a22', HUD.boss);
   }
   if (G.combo > 1) {
     if (G.combo !== HUD.lastCombo) HUD.pop = 1;
-    HUD.pop *= .85; g.save(); g.translate(W - 118, 118); g.rotate(-.06); g.scale(1 + HUD.pop * .4, 1 + HUD.pop * .4); g.globalAlpha = Math.min(1, G.comboT / 20);
+    HUD.pop *= .85; g.save(); g.translate(W - 118, 136); g.rotate(-.06); g.scale(1 + HUD.pop * .4, 1 + HUD.pop * .4); g.globalAlpha = Math.min(1, G.comboT / 20);
     text(g, G.combo, 0, 0, 60, G.combo >= 20 ? '#ff7a4d' : G.combo >= 10 ? '#ffd23e' : '#fff', { line: 9 });
     text(g, '連擊', 0, 40, 19, '#fff', { line: 5 }); const word = G.combo >= 40 ? '香到不行！' : G.combo >= 25 ? '超好吃！' : G.combo >= 12 ? '夠味！' : ''; if (word) text(g, word, 0, 66, 22, '#a5e67a', { line: 5 });
     g.restore();
@@ -113,7 +113,7 @@ function drawHud(g) {
   if (G.goT > 0 && G.goT < 400 && G.goT % 44 < 30) { g.save(); g.translate(W - 118 + Math.sin(G.goT * .2) * 7, 226); text(g, 'GO!!', -8, 0, 54, '#ffd23e', { line: 10 }); g.beginPath(); g.moveTo(66, -20); g.lineTo(96, 0); g.lineTo(66, 20); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = INK; g.stroke(); g.fillStyle = '#ffd23e'; g.fill(); g.restore(); }
   if (G.mode === 'play' && G.hint < HINTS.length && !G.boss) {
     const s = HINTS[G.hint].text(), a = Math.min(1, G.hintT / 14);
-    g.save(); g.globalAlpha = a; g.font = `700 18px ${FONT}`; const w = g.measureText(s).width + 44, y = Input.last === 'touch' ? 100 : H - 30;
+    g.save(); g.globalAlpha = a; g.font = `700 18px ${FONT}`; const w = g.measureText(s).width + 44, y = 104;
     g.fillStyle = 'rgba(22,12,30,.82)'; rr(g, W / 2 - w / 2, y - 19, w, 38, 19); g.fill(); text(g, s, W / 2, y + 1, 18, '#fff3d6', { weight: 700 }); g.restore();
     if (G.hintT > 1100) { G.hint++; G.hintT = 0; }
   }

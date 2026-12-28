@@ -44,8 +44,8 @@ function heroPose(e) {
     case 'getup': p.br = -1.5 * Math.max(0, 1 - t / 14); p.qy = t > 14 ? .85 : 1; break;
     case 'win': { const k = Math.abs(Math.sin(T * .11)); Object.assign(p, { by: -26 * k, qy: .92 + .14 * k, qx: 1.06 - .1 * k, lr: Math.sin(T * .22) * .3, ls: 1.15 + .25 * k }); break; }
     default:
-      if (e.y > 0) {
-        const v = clamp(e.vy / 12, -1, 1);
+      if (e.y > 0 || e.hop) {
+        const v = e.hop ? Math.cos(Math.PI * e.hop.t / e.hop.dur) : clamp(e.vy / 12, -1, 1);
         p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .07; p.br = v * -.08; p.lr = -v * .25;
         if (e.gliding) { p.ls = 1.5; p.lf = Math.cos(T * 1.1); p.lr = 0; }
       } else if (Math.abs(e.vx) > .5) {
@@ -152,6 +152,8 @@ const enemyPose = e => {
     case 'dizzy': p.rot = Math.sin(e.age * .12) * .14; break;
     default: p.y = -Math.abs(mv) * 5; p.rot = mv * .08; p.qy = mv ? 1 : 1 + Math.sin(e.age * .08) * .02;
   }
+  if (e.hop?.h) { const v = Math.cos(Math.PI * e.hop.t / e.hop.dur); p.y = 0; p.rot = v * -.1; p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .06; }
+  if (e.squash > .02) { p.qy *= 1 - .2 * e.squash; p.qx *= 1 + .16 * e.squash; }
   return p;
 };
 const eyeMode = e => e.state === 'dizzy' ? 'dizzy' : ['hurt', 'air', 'down', 'dead'].includes(e.state) ? 'hurt' : 'mad';
@@ -240,14 +242,15 @@ const Bg = {
     if (Math.abs(scale - this.scale) < .01) return;
     this.scale = scale;
     let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    this.layers.sky = this.make(W, 360, g => {
-      const s = g.createLinearGradient(0, 0, 0, 350);
+    this.layers.sky = this.make(VW, 420, g => {
+      const s = g.createLinearGradient(0, 0, 0, 410);
       s.addColorStop(0, '#1a1440'); s.addColorStop(.5, '#4b2766'); s.addColorStop(.82, '#b0486c'); s.addColorStop(1, '#f08a5a');
-      g.fillStyle = s; g.fillRect(0, 0, W, 360);
-      for (let i = 0; i < 70; i++) { g.globalAlpha = .3 + R() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * W, R() * 170, .5 + R() * 1.1, 0, 7); g.fill(); }
+      g.fillStyle = s; g.fillRect(0, 0, VW, 420);
+      for (let i = 0; i < 110; i++) { g.globalAlpha = .3 + R() * .6; g.fillStyle = '#fff'; g.beginPath(); g.arc(R() * VW, R() * 230, .5 + R() * 1.1, 0, 7); g.fill(); }
       g.globalAlpha = 1;
+      g.translate(230, 30);
       const m = g.createRadialGradient(720, 92, 20, 720, 92, 130); m.addColorStop(0, 'rgba(255,236,180,.5)'); m.addColorStop(1, 'rgba(255,236,180,0)');
-      g.fillStyle = m; g.fillRect(580, 0, 280, 230);
+      g.fillStyle = m; g.fillRect(580, -40, 280, 270);
       g.fillStyle = '#ffeebb'; g.beginPath(); g.arc(720, 92, 33, 0, 7); g.fill();
       g.fillStyle = 'rgba(226,190,120,.5)'; for (const [x, y, r] of [[710, 84, 7], [731, 100, 5], [726, 78, 3]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
     });
@@ -264,16 +267,16 @@ const Bg = {
       }
     });
     this.layers.stalls = this.make(1500, 300, (g, w, h) => this.stalls(g, w, h, R));
-    this.layers.ground = this.make(960, 220, (g, w, h) => {
+    this.layers.ground = this.make(1120, VH - GROUND, (g, w, h) => {
       const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#4d3a56'); s.addColorStop(.35, '#5d4660'); s.addColorStop(1, '#382a46');
       g.fillStyle = s; g.fillRect(0, 0, w, h);
       g.fillStyle = '#7a5f72'; g.fillRect(0, 0, w, 7); g.fillStyle = '#2b1f38'; g.fillRect(0, 7, w, 3);
-      for (let i = 0; i < 380; i++) { g.fillStyle = R() < .5 ? 'rgba(255,220,200,.07)' : 'rgba(20,8,30,.14)'; g.fillRect(R() * w, 14 + R() * h, 2 + R() * 5, 1.4); }
-      for (let i = 0; i < 6; i++) { const x = 80 + i * 150, y = 30 + R() * 150; g.fillStyle = 'rgba(255,160,110,.09)'; g.beginPath(); g.ellipse(x, y, 50 + R() * 30, 8 + R() * 5, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < 560; i++) { g.fillStyle = R() < .5 ? 'rgba(255,220,200,.07)' : 'rgba(20,8,30,.14)'; g.fillRect(R() * w, 14 + R() * h, 2 + R() * 5, 1.4); }
+      for (let i = 0; i < 6; i++) { const x = 90 + i * 175, y = 40 + R() * 230; g.fillStyle = 'rgba(255,160,110,.09)'; g.beginPath(); g.ellipse(x, y, 50 + R() * 30, 8 + R() * 5, 0, 0, 7); g.fill(); }
       g.fillStyle = 'rgba(255,238,210,.13)';                                     // 戰線分隔
-      for (const y of [65, 121]) for (let x = 10; x < w; x += 60) g.fillRect(x, y, 32, 2.5);
+      for (const [y, d] of [[90, 2.5], [194, 4]]) for (let x = 10; x < w; x += 70) g.fillRect(x, y, 38, d);
       g.strokeStyle = 'rgba(25,14,35,.6)'; g.lineWidth = 2.5; g.fillStyle = 'rgba(35,22,48,.5)';
-      g.beginPath(); g.ellipse(610, 106, 34, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(610 + i * 11 - 4, 99); g.lineTo(610 + i * 11 + 4, 113); } g.stroke();
+      g.translate(0, 36); g.beginPath(); g.ellipse(610, 106, 34, 11, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(610 + i * 11 - 4, 99); g.lineTo(610 + i * 11 + 4, 113); } g.stroke();
     });
     this.layers.vig = this.make(W, H, g => {
       const v = g.createRadialGradient(W / 2, H * .55, 300, W / 2, H * .55, 640); v.addColorStop(0, 'rgba(15,5,30,0)'); v.addColorStop(1, 'rgba(15,5,30,.55)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
@@ -313,19 +316,19 @@ const Bg = {
   },
   tile(g, l, off, y) {                   // 對齊實際像素，接縫才不會出現細線
     const snap = v => Math.round(v * this.scale) / this.scale;
-    for (let x = -(((off % l.w) + l.w) % l.w); x < W; x += l.w) { const a = snap(x); g.drawImage(l.c, a, y, snap(x + l.w) - a, l.h); }
+    for (let x = -(((off % l.w) + l.w) % l.w); x < VW; x += l.w) { const a = snap(x); g.drawImage(l.c, a, y, snap(x + l.w) - a, l.h); }
   },
   draw(g, cam, t) {
     const L = this.layers;
-    g.drawImage(L.sky.c, 0, 0, W, 360);
-    this.tile(g, L.city, cam * .25, 22);
-    this.tile(g, L.stalls, cam, 46);
-    this.tile(g, L.ground, cam, 342);
+    g.drawImage(L.sky.c, 0, 0, VW, 420);
+    this.tile(g, L.city, cam * .25, 72);
+    this.tile(g, L.stalls, cam, GROUND - 296);
+    this.tile(g, L.ground, cam, GROUND);
     // 攤位光暈微微閃動
     g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = Math.floor(cam / 300); i <= (cam + W) / 300; i++) {
+    for (let i = Math.floor(cam / 300); i <= (cam + VW) / 300; i++) {
       const x = i * 300 + 150 - cam, a = .13 + Math.sin(t * .05 + i * 2) * .025, r = g.createRadialGradient(x, 360, 5, x, 360, 170);
-      r.addColorStop(0, `rgba(255,170,90,${a})`); r.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = r; g.save(); g.translate(0, 216); g.scale(1, .4); g.fillRect(x - 170, 190, 340, 340); g.restore();
+      r.addColorStop(0, `rgba(255,170,90,${a})`); r.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = r; g.save(); g.translate(0, GROUND - 126); g.scale(1, .4); g.fillRect(x - 170, 190, 340, 340); g.restore();
     }
     g.restore();
   }
