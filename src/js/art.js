@@ -587,9 +587,10 @@ const Bg = {
     const snap = v => Math.round(v * this.scale) / this.scale;
     for (let x = -(((off % l.w) + l.w) % l.w); x < VW; x += l.w) { const a = snap(x); g.drawImage(l.c, a, y, snap(x + l.w) - a, l.h); }
   },
-  draw(g, cam, t) {
+  draw(g, cam, t, up = 0) {                      // up 是鏡頭往上移多少，天空比較遠，只跟著動一點
     const L = this.layers;
-    g.drawImage(L.sky.c, 0, 0, VW, 440);
+    if (up) { g.fillStyle = '#1a1440'; g.fillRect(-20, -up - 20, VW + 40, up + 40); }
+    g.drawImage(L.sky.c, 0, -up * .7, VW, 440 + up * .7);
     this.tile(g, L.city, cam * .25, 88);
     this.tile(g, L.stalls, cam, GROUND - 296);
     this.tile(g, L.ground, cam, GROUND);

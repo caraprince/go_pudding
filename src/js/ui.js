@@ -6,9 +6,9 @@
 /* ───── 遊戲場景 ───── */
 function drawWorld(g) {
   const cam = G.cam, sx = rand(-1, 1) * G.shake * .7, sy = rand(-1, 1) * G.shake * .7;
-  g.save(); g.scale(ZOOM, ZOOM); g.translate(sx, sy);
-  Bg.draw(g, cam, G.time);
-  if (G.dark > 0) { G.dark--; g.fillStyle = `rgba(20,4,30,${Math.min(.6, G.dark / 30)})`; g.fillRect(-20, -20, VW + 40, VH + 40); }
+  g.save(); g.scale(ZOOM, ZOOM); g.translate(sx, sy + G.camY);
+  Bg.draw(g, cam, G.time, G.camY);
+  if (G.dark > 0) { G.dark--; g.fillStyle = `rgba(20,4,30,${Math.min(.6, G.dark / 30)})`; g.fillRect(-20, -20 - G.camY, VW + 40, VH + 40); }
   const at = (o, fn, y = (o.y || 0) + (o.hopY || 0)) => { g.save(); g.translate(o.x - cam, groundY(o.z) - y); const s = laneScale(o.z); g.scale(s, s); fn(); g.restore(); };
   const h = G.hero, all = [...G.foes, ...G.items, ...G.shots, h];
   g.fillStyle = 'rgba(12,4,22,.42)';

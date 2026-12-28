@@ -5,7 +5,7 @@
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
-const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 15.4, pogo: 12.5, w: 64, h: 86 };
+const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 18, pogo: 16, w: 64, h: 86 };
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
@@ -62,7 +62,7 @@ function startGame(zone = 0, keep = null) {
   G.hero = newHero();
   G.foes = []; G.shots = []; G.fx = []; G.items = [];
   G.zone = zone; G.wave = -1; G.locked = false; G.waveWait = 0;
-  G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam;
+  G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam; G.camY = 0;
   if (zone) { G.hero.x = G.cam + 200; G.hero.mp = 60; }
   G.shake = 0; G.stop = 0; G.slow = 0; G.flash = 0; G.dark = 0;
   G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0;
@@ -134,6 +134,9 @@ function stepFx(frozen) {
 }
 
 function stepStage() {
+  // 跳得比畫面還高時，鏡頭跟著往上
+  G.camY = lerp(G.camY, Math.max(0, G.hero.y + 175 * laneScale(G.hero.z) - groundY(G.hero.z)), .22);
+  if (G.camY < .3) G.camY = 0;
   if (G.practice) { stepPractice(); return; }
   const h = G.hero, z = ZONES[G.zone];
   const want = clamp(h.x - VW * .42 + h.face * 40, G.camMin, z ? z.x : STAGE_END - VW);
@@ -436,10 +439,11 @@ function launch(f, vx, vy) { setState(f, 'air'); f.vx = vx; f.vy = vy; if (f.y <
 function makeDizzy(f) { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word', { s: '暈頭轉向！', x: f.x, y: f.h + 40, z: f.z, vy: .5, life: 46, color: '#ffe66b' }); Sound.play('parry'); }
 
 /* ───── 打中主角 ───── */
-function hurtHero(dmg, dir, src, heavy, guardable = true) {
+function hurtHero(dmg, dir, src, heavy) {
   const h = G.hero;
   if (h.inv > 0 || G.mode !== 'play' || ['down', 'getup', 'dead', 'air'].includes(h.state)) return false;
-  if (h.state === 'guard' && guardable && dir === -h.face) {
+  if (h.state === 'guard') {                      // 前後都擋得住，擋的時候轉向打過來的那一邊
+    h.face = -dir;
     did('guard');
     if (h.t <= 11) {                              // 剛按下就被打到：彈開
       G.stop = 12; h.mp = Math.min(100, h.mp + 14); h.inv = 24; Sound.play('parry'); Input.rumble(90, .6);
@@ -541,7 +545,7 @@ function runAttack(f, dx, L, R) {
     if (f.y <= 0 && f.t > 4) {
       f.y = 0; f.vx = 0; shake(16); Sound.play('slam'); Input.rumble(200, .8);
       for (const l of [-1, 0, 1]) if (LANE_Y[f.lane + l]) fx('ring', { x: f.x, y: 2, z: f.lane + l, r: 170, life: 22, flat: 1, color: '#ffd98a' });
-      if (Math.abs(f.lane - h.z) < 1.4 && Math.abs(dx) < 165 && h.y < 26) hurtHero(d.dmg, Math.sign(dx) || 1, f, true, Math.abs(dx) > 40);
+      if (Math.abs(f.lane - h.z) < 1.4 && Math.abs(dx) < 165 && h.y < 26) hurtHero(d.dmg, Math.sign(dx) || 1, f, true);
       if (f.state === 'attack') setState(f, 'recover');
     }
     return;
