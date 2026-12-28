@@ -21,7 +21,7 @@ const MOVES = {
   al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
   al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
   al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
-  ah: { dur: 34, act: [9, 15], box: [-15, 105, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 34, snd: 'swingBig', arc: [16, 30, 78, -1.1, 1.4] },
+  ah: { dur: 999, act: [9, 999], box: [-15, 105, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 999, snd: 'swingBig', arc: [16, 30, 78, -1.1, 1.4] },
   slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
   pogo: { dur: 999, act: [3, 999], box: [-34, 40, -34, 24], dmg: 6, kb: .6, air: 1, stop: 4, next: 999, snd: 'swing' },
   roll: { dur: 42, act: [6, 34], box: [-50, 62, 0, 100], dmg: 6, launch: [7, 6], power: 2, rehit: 9, stop: 4, next: 38, dash: 8.6, snd: 'swingBig' },
@@ -314,7 +314,7 @@ function stepHero(h) {
         Sound.play('hitBig'); shake(5);
       } else {
         Sound.play('land'); fx('puff', { x: h.x, y: 4, z: h.z, r: 14, life: 14 });
-        if (h.state === 'atk') { if (h.move === 'ah') { shake(7); fx('ring', { x: h.x, y: 2, z: h.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); Sound.play('slam'); } setState(h, 'free'); h.vx *= .3; }
+        if (h.state === 'atk') { if (h.move === 'ah') { for (const f of G.foes) if (!h.hits.has(f.id) && Math.abs(f.z - h.z) < .55 && overlap(h, MOVES.ah.box, f)) strike(f, MOVES.ah, h.face, h.x); shake(7); fx('ring', { x: h.x, y: 2, z: h.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); Sound.play('slam'); } setState(h, 'free'); h.vx *= .3; }
       }
     }
   }
