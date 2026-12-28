@@ -135,7 +135,7 @@ function stepFx(frozen) {
 
 function stepStage() {
   // 跳得比畫面還高時，鏡頭跟著往上
-  G.camY = lerp(G.camY, Math.max(0, G.hero.y + 175 * laneScale(G.hero.z) - groundY(G.hero.z)), .22);
+  G.camY = lerp(G.camY, Math.max(0, (G.hero.y + 175) * laneScale(G.hero.z) - groundY(G.hero.z)), .22);
   if (G.camY < .3) G.camY = 0;
   if (G.practice) { stepPractice(); return; }
   const h = G.hero, z = ZONES[G.zone];

@@ -9,7 +9,8 @@ function drawWorld(g) {
   g.save(); g.scale(ZOOM, ZOOM); g.translate(sx, sy + G.camY);
   Bg.draw(g, cam, G.time, G.camY);
   if (G.dark > 0) { G.dark--; g.fillStyle = `rgba(20,4,30,${Math.min(.6, G.dark / 30)})`; g.fillRect(-20, -20 - G.camY, VW + 40, VH + 40); }
-  const at = (o, fn, y = (o.y || 0) + (o.hopY || 0)) => { g.save(); g.translate(o.x - cam, groundY(o.z) - y); const s = laneScale(o.z); g.scale(s, s); fn(); g.restore(); };
+  // 離地高度也跟著角色大小縮放，三條線看起來才會跳得一樣高
+  const at = (o, fn, y = (o.y || 0) + (o.hopY || 0)) => { const s = laneScale(o.z); g.save(); g.translate(o.x - cam, groundY(o.z) - y * s); g.scale(s, s); fn(); g.restore(); };
   const h = G.hero, all = [...G.foes, ...G.items, ...G.shots, h];
   g.fillStyle = 'rgba(12,4,22,.42)';
   for (const e of all) { const k = clamp(1 - ((e.y || 0) + (e.hopY || 0) * 1.6) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
@@ -65,8 +66,8 @@ function drawThing(g, s) {
 }
 function drawFx(g, f, cam) {
   const k = f.t / f.life, o = f.follow || f, y = f.y + (f.follow ? f.follow.y : 0);
-  g.save(); g.translate((f.follow ? f.follow.x : f.x) - cam, groundY(o.z) - y);
-  const s = laneScale(o.z); g.scale(s, s); g.globalAlpha = 1 - k * k;
+  const s = laneScale(o.z);
+  g.save(); g.translate((f.follow ? f.follow.x : f.x) - cam, groundY(o.z) - y * s); g.scale(s, s); g.globalAlpha = 1 - k * k;
   switch (f.type) {
     case 'dot': if (f.leaf) { g.rotate(f.t * .3 + f.r); g.fillStyle = f.color; g.beginPath(); g.ellipse(0, 0, f.r * 1.7, f.r * .8, 0, 0, 7); g.fill(); } else { g.fillStyle = f.color; g.beginPath(); g.arc(0, 0, f.r * (1 - k * .6), 0, 7); g.fill(); } break;
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
