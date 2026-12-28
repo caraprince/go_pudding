@@ -6,8 +6,8 @@
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
 // bx by br 身體位移和旋轉（1.57 是往前倒平）；qx qy 壓扁拉長；lr 香菜相對身體的方向；ln 香菜沿著自己的方向伸長多少（中間會長出莖）
-// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；flat 是 1 時香菜固定在 LEVEL 的高度水平繞圈；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, flat: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
 // 地面的招式都是：往後蓄力 → 拉長甩出去 → 打中時壓低 → 彈回來多晃一下。甩到底的時間要對上 MOVES 的 act，打中停格時才好看
 const HERO_ANIM = {
   l1: [[0, { bend: -.4, st: 1.05 }], [2.5, { bend: -1.25, st: 1.4, lr: -.6, ls: 1.3 }], [5, { bend: 2.1, st: 1.85, lr: .1, ln: 10, ls: 1.5 }], [9, { bend: 2.3, st: 1.6, lr: .5, ln: 4, ls: 1.45 }], [15, { bend: -.2, st: .93, lr: -.4, qx: 1.06 }], [19, { bend: .08, st: 1.03, lr: .15 }], [24, {}]],
@@ -15,7 +15,7 @@ const HERO_ANIM = {
   l3: [[0, { bend: -.3 }], [6, { bend: -1.6, st: 1.5, lr: -.6, ls: 1.6 }], [7.5, { bend: -1.75, st: 1.65, lr: -.7, ls: 1.8, qx: 1.06 }], [10, { bend: 1.7, st: 2.4, lr: .1, ln: 12, ls: 2.1 }], [15, { bend: 1.9, st: 1.95, lr: .4, ln: 5, ls: 1.9 }], [20, { bend: 1.3, st: 1.3, lr: .3, ls: 1.5 }], [26, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [30, { bend: .12, st: 1.04, lr: .2 }], [34, {}]],
   launch: [[0, { bend: .8, st: .95 }], [5, { bend: 1.6, st: 1.15, lr: .4, ls: 1.35, qx: 1.08 }], [7, { bend: .9, st: 1.7, lr: .5, ln: 8, ls: 1.7 }], [9, { bend: -.3, st: 2.15, lr: -.05, ln: 12, ls: 1.85 }], [17, { bend: -.75, st: 1.6, lr: -.5, ls: 1.5 }], [24, { bend: .15, st: .86, lr: .4, qx: 1.12 }], [29, { bend: -.1, st: 1.06, lr: -.2 }], [34, {}]],
   h: [[0, { bend: -.2 }], [9, { bend: -1.45, st: 1.4, lr: -.5, ls: 1.6 }], [11, { bend: -1.7, st: 1.5, lr: -.7, ls: 1.8, qx: 1.05 }], [13, { bend: 1.65, st: 2, lr: .1, ln: 10, ls: 2 }], [18, { bend: 1.85, st: 1.6, lr: .4, ls: 1.9, qx: 1.08 }], [25, { bend: 1.5, st: 1.3, lr: .35, ls: 1.5 }], [31, { bend: -.2, st: .92, lr: -.45, qx: 1.08 }], [35, { bend: .12, st: 1.03, lr: .15 }], [38, {}]],
-  finish: [[0, { bend: .3, st: .92, qx: 1.08 }], [6, { bend: .9, st: .95, low: 1, lr: -.4, ls: 1.4, qx: 1.12 }], [9, { bend: 1.6, st: 2.1, low: 1, ln: 10, ls: 1.8, qy: .92, qx: 1.05 }], [18, { bend: 1.62, st: 2.35, low: 1, lr: .1, ln: 14, ls: 2, qy: .92, qx: 1.05 }], [24, { bend: 1.6, st: 1.9, low: 1, lr: .3, ln: 5, ls: 1.8 }], [31, { bend: 1, st: 1.2, low: .5, lr: .3, ls: 1.4 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [41, { bend: .12, st: 1.04, lr: .2 }], [46, {}]],
+  finish: [[0, { bend: .3, st: .92, qx: 1.08 }], [5, { bend: .9, st: .95, low: 1, lr: -.3, ls: 1.4, qx: 1.12 }], [7, { flat: 1, bend: 1.2, st: 1.3, low: 1, ls: 1.8 }], [18, { flat: 1, bend: 1.4, st: 1.6, low: 1, ls: 1.95 }], [24, { flat: 1, bend: 1.4, st: 1.5, low: 1, ls: 1.8 }], [31, { bend: .9, st: 1.15, low: .5, lr: .3, ls: 1.4 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [41, { bend: .12, st: 1.04, lr: .2 }], [46, {}]],
   al1: [[0, { br: -.3, bend: -.5, lr: -.5 }], [3, { br: .35, bend: 1.05, bx: 8, st: 1.4, lr: .2, ln: 6, ls: 1.45 }], [9, { br: .35, bend: 1.15, bx: 8, st: 1.25, lr: .4, ls: 1.4 }], [16, {}]],
   al2: [[0, { br: .4, bend: 1, bx: 6, st: 1.1, lr: .3, ls: 1.3 }], [4, { br: .1, bend: .2, bx: 14, by: -6, st: 1.6, lr: .6, ln: 8, ls: 1.55 }], [9, { br: -.2, bend: -.7, bx: 6, st: 1.25, lr: .1, ls: 1.4 }], [16, {}]],
   al3: [[0, { br: -.3, bend: -.4, lr: -.4 }], [5, { br: 2.6, bend: .5, by: -10, st: 1.35, lr: -.3, ln: 6, ls: 1.6 }], [10, { br: 6.7, bend: 1.1, bx: 14, st: 1.6, lr: .2, ln: 8, ls: 1.8 }], [14, { br: 6.7, bend: 1.1, bx: 12, st: 1.35, lr: .3, ls: 1.6 }], [22, { br: 6.283 }]],
@@ -127,6 +127,17 @@ function madBody(spin = 0) {
   if (look > .15) heroFace(g, { state: 'atk', age: 0 });
   return c;
 }
+// 水平旋轉：香菜和頭的高度不變，只有左右位置跟著角度變。high 高度，reach 頭伸多遠，leaf 香菜中心多遠，deep 透視的上下差
+const LEVEL = { high: 50, reach: 104, leaf: 138, deep: 6 };
+function levelSpine(pts, p) {
+  const c = Math.cos(p.spin), side = Math.abs(c), top = LEVEL.high + 28 * (1 - side) ** 2, ex = LEVEL.reach * c, ey = -top + LEVEL.deep * Math.sin(p.spin), knee = -top * lerp(.6, 1.08, side), y0 = pts[0].y;
+  pts.forEach((q, i) => {
+    const u = i / SPINE, v = 1 - u, x = u * u * ex, y = v * v * y0 + 2 * u * v * knee + u * u * ey;
+    q.x = lerp(q.x, x, p.flat); q.y = lerp(q.y, y, p.flat); q.w = lerp(q.w, p.qx * lerp(1, .82, clamp(u / .3, 0, 1)), p.flat); q.back = Math.sin(p.spin) < -.2;
+  });
+  pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(SPINE, i + 1)]; q.a = Math.atan2(b.x - a.x, a.y - b.y); });
+  return pts;
+}
 function spine(p) {
   const pts = [], len = BODY_TALL * HK * p.qy / SPINE;
   let x = 0, y = BODY_LOW * HK, bend = 0;
@@ -140,7 +151,7 @@ function spine(p) {
     pts.push({ x, y, a, k, w, back: Math.sin(bend) * Math.sin(q.spin) < -.25 });     // 拉長的地方變細，貼地的底部維持原寬
     x += Math.sin(a) * len * k * near; y -= Math.cos(a) * len * k * near;
   }
-  return pts;
+  return p.flat ? levelSpine(pts, p) : pts;
 }
 function drawBent(g, pts, flip, spin) {
   // 每一片分左右兩塊、每塊兩個三角形，用斜切變形貼圖，相鄰的邊會剛好對齊
@@ -171,7 +182,13 @@ function leafSpot(p, bent, flip) {
   let hx = -18 * HK * p.qx * flip, hy = -702 * HK * p.qy, tip = p.br, back = false;
   if (bent) { const q = bent[Math.round(SPINE * (BODY_LOW + 702) / BODY_TALL)]; hx = q.x + Math.cos(q.a) * -18 * HK * flip; hy = q.y + Math.sin(q.a) * -18 * HK * flip; tip += q.a; back = q.back; }
   const c = Math.cos(p.br), n = Math.sin(p.br), ax = hx * c - (hy + 44) * n, ay = hx * n + (hy + 44) * c - 44, dir = tip + p.lr * .6;
-  return { ax, ay, x: ax + p.lx + Math.sin(dir) * p.ln, y: ay + p.ly - Math.cos(dir) * p.ln, tip, back };
+  const l = { ax, ay, x: ax + p.lx + Math.sin(dir) * p.ln, y: ay + p.ly - Math.cos(dir) * p.ln, tip, back };
+  if (p.flat) {
+    const c = Math.cos(p.spin), t = Math.PI / 2 * c, half = 18 * p.ls;
+    l.x = lerp(l.x, LEVEL.leaf * c - Math.sin(t) * half, p.flat); l.y = lerp(l.y, -LEVEL.high + LEVEL.deep * Math.sin(p.spin) + Math.cos(t) * half, p.flat); l.tip = lerp(tip, t, p.flat);
+    if (Math.abs(c) < .6) { l.ax = l.x; l.ay = l.y; }      // 正對或背對鏡頭時看不到莖
+  }
+  return l;
 }
 function drawLeaf(g, p, l, lf) {
   const { ax, ay, x, y, tip } = l, dx = x - ax, dy = y - ay, far = Math.hypot(dx, dy);
@@ -192,10 +209,11 @@ function drawLeaf(g, p, l, lf) {
 function drawTrail(g, e) {
   const [from, to] = MOVES[e.move].act, pts = [];
   if (e.t < from - 2 || e.t > to + 4) return;
-  for (let t = e.t; t >= Math.max(1, e.t - 6); t -= .35) {
+  for (let t = e.t; t >= Math.max(e.move === 'finish' ? 7 : 1, e.t - 6); t -= .35) {
     const p = heroPose({ ...e, t }), l = leafSpot(p, spine(p), 1), r = 26 * p.ls * .6;
     pts.push([l.x + Math.sin(l.tip + p.lr) * r, l.y - Math.cos(l.tip + p.lr) * r]);
   }
+  if (pts.length < 3) return;
   const edge = side => pts.map(([x, y], i) => {
     const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(x1 - x0, y1 - y0) || 1, r = side * 15 * (1 - i / (pts.length - 1));
     return [x - (y1 - y0) / d * r, y + (x1 - x0) / d * r];
