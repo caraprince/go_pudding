@@ -65,8 +65,8 @@ function startGame(zone = 0, keep = null) {
 }
 
 const HINTS = [
-  { need: 'move', text: () => Input.last === 'touch' ? '左半邊畫面拖曳移動，快速點兩下同方向可以奔跑' : Input.last === 'pad' ? '左搖桿或十字鍵移動，同方向快速推兩下可以奔跑' : '← → 或 A D 移動，同方向快速按兩下可以奔跑' },
-  { need: 'lane', text: () => Input.last === 'touch' ? '往上或往下滑，切換前中後三條戰線' : `↑ ↓ 切換前中後三條戰線（也可以用 ${Input.label('laneUp')}、${Input.label('laneDown')}）` },
+  { need: 'move', text: () => Input.last === 'touch' ? '左半邊畫面拖曳移動，快速點兩下同方向可以滑行' : Input.last === 'pad' ? '左搖桿或十字鍵移動，同方向快速推兩下可以滑行' : '← → 或 A D 移動，同方向快速按兩下可以滑行' },
+  { need: 'lane', text: () => `${Input.label('laneUp')} 跳到後面的戰線，${Input.label('laneDown')} 跳到前面的戰線` },
   { need: 'finish', text: () => `連按 ${Input.label('light')} 四下，把敵人打飛出去撞倒別人` },
   { need: 'launch', text: () => `${Input.label('light')} 接 ${Input.label('heavy')} 可以把敵人挑上天，再按 ${Input.label('jump')} 追上去打` },
   { need: 'guard', text: () => `按住 ${Input.label('guard')} 防禦，敵人打到的瞬間才按會彈開攻擊` },
@@ -170,8 +170,8 @@ function readHero(h) {
     if (h.tap.d === d && G.time - h.tap.t < 17) h.dashReq = d;
     h.tap = { d, t: G.time };
   }
-  if (P.up || P.laneUp) h.laneReq = { d: -1, t: 10 };
-  if (P.down || P.laneDown) h.laneReq = { d: 1, t: 10 };
+  if (P.laneUp) h.laneReq = { d: -1, t: 10 };
+  if (P.laneDown) h.laneReq = { d: 1, t: 10 };
   if (h.laneReq && --h.laneReq.t <= 0) h.laneReq = null;
 }
 
@@ -227,14 +227,17 @@ function stepHero(h) {
 
   if (h.state === 'free') {
     if (G.mode === 'win' && ground) { setState(h, 'win'); h.vx = 0; return; }
-    if (h.dashReq && ground) { h.running = true; h.face = h.dashReq; fx('puff', { x: h.x - h.face * 20, y: 6, z: h.z, r: 16, life: 16 }); }
+    if (h.dashReq && ground) { if (!h.running) Sound.play('slide'); h.running = true; h.face = h.dashReq; h.squash = .6; fx('puff', { x: h.x - h.face * 20, y: 6, z: h.z, r: 16, life: 16 }); }
     h.dashReq = 0;
-    if (!dir || (h.running && dir !== h.face && ground)) h.running = h.running && !ground;
+    if (h.running && ground && (dir ? dir !== h.face : Math.abs(h.vx) < 2)) h.running = false;      // 放開方向後會再滑一小段
     if (dir) { h.face = dir; if (G.hintT > 70) did('move'); }
     const sp = dir * (h.running ? HERO.run : HERO.walk);
-    h.vx = lerp(h.vx, sp, ground ? .35 : .12);
+    h.vx = lerp(h.vx, sp, !ground ? .12 : h.running ? (dir ? .2 : .07) : .35);
     if (ground && Math.abs(h.vx) < .2) h.vx = 0;
-    if (h.running && ground && h.age % 8 === 0) fx('puff', { x: h.x - h.face * 26, y: 5, z: h.z, r: 9, life: 14, vx: -h.face });
+    if (h.running && ground) {
+      if (h.age % 3 === 0) fx('smear', { x: h.x - h.face * 24, y: 0, z: h.z, r: 30, life: 26, flat: 1 });
+      if (h.age % 6 === 0) fx('dot', { x: h.x - h.face * 40, y: 4, z: h.z, r: rand(2, 4), color: pick(['#ffe0a0', '#c9752f']), life: 18, vx: -h.face * rand(.5, 2), vy: rand(1.5, 3), g: .25 });
+    }
     h.gliding = !ground && I.jump && h.vy < 0;
     const b = h.hop && h.hop.t < h.hop.dur - 4 ? null : h.buf?.a;           // 換線跳到一半先不出招，落地前按的會接著出
     if (b === 'jump') { if (ground || h.jumps < 2) jump(h, dir); }

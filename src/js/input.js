@@ -177,5 +177,6 @@ const TOUCH_BUTTONS = [
   { a: 'light', t: '輕', x: 778, y: 462, r: 38 }, { a: 'heavy', t: '重', x: 862, y: 408, r: 38 },
   { a: 'jump', t: '跳', x: 890, y: 490, r: 34 }, { a: 'magic', t: '魔', x: 780, y: 374, r: 30 },
   { a: 'guard', t: '防', x: 694, y: 492, r: 30 }, { a: 'ult', t: '爆', x: 866, y: 322, r: 30 },
+  { a: 'laneUp', t: '↑', x: 694, y: 336, r: 28 }, { a: 'laneDown', t: '↓', x: 694, y: 412, r: 28 },
   { a: 'pause', t: 'Ⅱ', x: 926, y: 34, r: 20 }
 ];

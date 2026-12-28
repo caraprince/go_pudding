@@ -61,6 +61,7 @@ function drawFx(g, f, cam) {
     case 'dot': if (f.leaf) { g.rotate(f.t * .3 + f.r); g.fillStyle = f.color; g.beginPath(); g.ellipse(0, 0, f.r * 1.7, f.r * .8, 0, 0, 7); g.fill(); } else { g.fillStyle = f.color; g.beginPath(); g.arc(0, 0, f.r * (1 - k * .6), 0, 7); g.fill(); } break;
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
     case 'ring': g.strokeStyle = f.color; g.lineWidth = 7 * (1 - k); g.beginPath(); g.ellipse(0, 0, f.r * easeOut(k), f.r * .2 * easeOut(k), 0, 0, 7); g.stroke(); break;
+    case 'smear': g.globalAlpha = (1 - k) * .5; g.fillStyle = '#c9752f'; g.beginPath(); g.ellipse(0, 1, f.r, 6 * (1 - k * .6), 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,225,160,.6)'; g.beginPath(); g.ellipse(0, -1, f.r * .7, 2 * (1 - k), 0, 0, 7); g.fill(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
     case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
     case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 36, f.color, { line: 6 }); break; }
@@ -224,9 +225,9 @@ const Menu = {
   help(g) {
     const L = a => Input.label(a), touch = Input.last === 'touch';
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
-    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['奔跑', '同方向快速兩下'], ['換戰線', touch ? '往上或往下滑' : `↑ ↓ 或 ${L('laneUp')} ${L('laneDown')}`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳，按住滑翔）`], ['香菜魔法', L('magic')], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `${L('ult')}（綠色能量全滿）`]];
+    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['滑行', '同方向快速兩下'], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳，按住滑翔）`], ['香菜魔法', L('magic')], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `${L('ult')}（綠色能量全滿）`]];
     const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic');
-    const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['香菜衝刺', `奔跑中 ${l}`], ['布丁滾滾', `奔跑中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
+    const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['香菜衝刺', `滑行中 ${l}`], ['布丁滾滾', `滑行中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 122 + i * 38; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 17, w, 35, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };
     col(left, 52, 416, '#a5e67a', '基本'); col(right, 504, 428, '#ff9a6a', '招式');
   },
@@ -277,7 +278,7 @@ const Menu = {
 function toTitle() { startGame(); G.mode = 'title'; Menu.reset('title'); Sound.music('title'); }
 /* ───── 全螢幕 ───── */
 const Device = {
-  // iPhone 沒有全螢幕 API；iPad 有，但往下滑就會離開，和換線的手勢衝突，所以都改成加到主畫面
+  // iPhone 沒有全螢幕 API；iPad 有，但往下滑就會離開，和搖桿的手勢衝突，所以都改成加到主畫面
   ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
   installed: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
   framed: window.top !== window

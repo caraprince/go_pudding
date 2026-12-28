@@ -5,19 +5,20 @@
 
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
-// bx by br 身體位移和旋轉；qx qy 壓扁拉長；lx ly 香菜離開頭頂多遠（中間會長出莖）；lr 香菜方向，0 朝上、1.57 朝前；ls 香菜大小；lf 香菜水平翻轉
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, lx: 0, ly: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// bx by br 身體位移和旋轉（1.57 是往前倒平）；qx qy 壓扁拉長；lr 香菜相對身體的方向；ln 香菜沿著自己的方向伸長多少（中間會長出莖）
+// lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉。6.28 是轉完一整圈
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
 const HERO_ANIM = {
-  l1: [[0, { lx: -12, ly: -4, lr: -.7, br: -.1, qx: .95, qy: 1.05 }], [5, { lx: 40, ly: 34, lr: 1.5, ls: 1.5, bx: 9, br: .14, qx: 1.07, qy: .95 }], [11, { lx: 36, ly: 32, lr: 1.55, ls: 1.45, bx: 7, br: .1 }], [20, {}]],
-  l2: [[0, { lx: 14, ly: 10, lr: .6, ls: 1.2 }], [4, { lx: -14, ly: -30, lr: -.6, ls: 1.35, br: -.14, qy: 1.06 }], [8, { lx: 44, ly: 46, lr: 1.95, ls: 1.65, bx: 12, br: .18, qy: .94 }], [14, { lx: 38, ly: 46, lr: 2.05, ls: 1.5, bx: 9, br: .12 }], [22, {}]],
-  l3: [[0, { lx: 10, ly: 14, lr: .8 }], [5, { lx: -46, ly: 36, lr: -1.5, ls: 1.45, br: -.12, flip: .4 }], [8, { lx: 0, ly: 48, lr: 0, ls: 1.4, flip: -1 }], [11, { lx: 50, ly: 38, lr: 1.55, ls: 1.75, br: .12, bx: 12 }], [17, { lx: 44, ly: 38, lr: 1.6, ls: 1.6, bx: 10 }], [26, {}]],
-  launch: [[0, { lx: 20, ly: 30, lr: 1.6, qy: .82, qx: 1.13 }], [5, { lx: 40, ly: 48, lr: 2.2, ls: 1.4, qy: .76, qx: 1.18, br: .12 }], [10, { lx: 34, ly: -34, lr: .35, ls: 1.9, by: -26, br: -.14, qy: 1.2, qx: .9 }], [20, { lx: 6, ly: -34, lr: -.25, ls: 1.65, by: -14, qy: 1.08, qx: .96 }], [34, {}]],
-  h: [[0, { lx: 0, ly: -10 }], [9, { lx: -34, ly: -24, lr: -1.1, ls: 1.6, br: -.22, qy: 1.12, qx: .93, by: -6 }], [12, { lx: -36, ly: -24, lr: -1.2, ls: 1.85, br: -.26, qy: 1.14, by: -10 }], [15, { lx: 50, ly: 48, lr: 1.95, ls: 2.05, bx: 14, br: .3, qy: .84, qx: 1.14 }], [26, { lx: 46, ly: 48, lr: 2, ls: 1.85, bx: 12, br: .2, qy: .92, qx: 1.06 }], [38, {}]],
-  finish: [[0, { lx: -16, ly: 4, lr: -.7 }], [11, { lx: -50, ly: 26, lr: -1.5, ls: 1.7, br: -.3, bx: -14, qx: 1.05 }], [14, { lx: -52, ly: 26, lr: -1.55, ls: 1.95, br: -.34, bx: -16 }], [18, { lx: 58, ly: 32, lr: 1.5, ls: 2.4, br: .24, bx: 22, qx: 1.12, qy: .92 }], [30, { lx: 46, ly: -12, lr: .9, ls: 1.9, br: .1, bx: 14 }], [44, {}]],
-  al1: [[0, { lx: -10, ly: -8, lr: -.7 }], [5, { lx: 42, ly: 36, lr: 1.6, ls: 1.5, br: .16 }], [16, {}]],
-  al2: [[0, { lx: 34, ly: 44, lr: 2, ls: 1.3 }], [5, { lx: 36, ly: -8, lr: .8, ls: 1.6, br: -.2 }], [16, {}]],
-  al3: [[0, { lx: 10, ly: 14, lr: .8 }], [5, { lx: -46, ly: 38, lr: -1.5, ls: 1.5, flip: -1 }], [9, { lx: 50, ly: 38, lr: 1.55, ls: 1.85, br: .2 }], [22, {}]],
-  ah: [[0, { ly: -8 }], [8, { lx: -26, ly: -26, lr: -1, ls: 1.6, br: -.4, qy: 1.1 }], [12, { lx: 34, ly: 62, lr: 2.6, ls: 2, br: .5, qy: 1.05 }], [34, { lx: 30, ly: 60, lr: 2.6, ls: 1.75, br: .35 }]],
+  l1: [[0, { br: -.35, bx: -8, lr: -.5, qx: 1.06, qy: .94 }], [2, { br: -.5, bx: -12, lr: -.7, qx: 1.08, qy: .92 }], [5, { br: 1.05, bx: 24, by: -8, lr: .3, ln: 12, ls: 1.5, qy: 1.12, qx: .93 }], [10, { br: 1.15, bx: 24, by: -5, lr: .45, ln: 9, ls: 1.45, qy: 1.05 }], [20, {}]],
+  l2: [[0, { br: .7, bx: 14, lr: .2, ls: 1.2 }], [4, { br: -.95, bx: -8, by: -20, lr: -.6, ls: 1.4, qy: 1.1, qx: .94 }], [8, { br: 1.45, bx: 32, by: -8, lr: .3, ln: 14, ls: 1.65, qy: 1.14, qx: .92 }], [13, { br: 1.55, bx: 32, by: -3, lr: .5, ln: 8, ls: 1.5 }], [22, {}]],
+  l3: [[0, { br: .2, bx: 4 }], [4, { br: -.8, bx: -14, by: -4, lr: -.5, qy: .9, qx: 1.1 }], [8, { br: 3, bx: 4, by: -34, lr: -.35, ln: 14, ls: 1.6 }], [12, { br: 7.4, bx: 30, by: -14, lr: .25, ln: 14, ls: 1.75, qy: 1.12, qx: .93 }], [17, { br: 7.55, bx: 28, by: -5, lr: .4, ln: 6, ls: 1.5 }], [26, { br: 6.283 }]],
+  launch: [[0, { br: .7, bx: 6, qy: .85, qx: 1.12 }], [5, { br: 1.5, bx: 14, by: 6, lr: .4, ls: 1.35, qy: .84, qx: 1.12 }], [10, { br: -.5, bx: 20, by: -46, lr: .3, ln: 18, ls: 1.9, qy: 1.22, qx: .88 }], [18, { br: -4.6, bx: 8, by: -52, lr: -.2, ln: 6, ls: 1.5 }], [26, { br: -6.283, by: -10, qy: 1.05 }], [34, { br: -6.283 }]],
+  h: [[0, { br: -.2, by: -4 }], [9, { br: -1.15, bx: -16, by: -44, lr: -.5, ls: 1.6, qy: 1.14, qx: .92 }], [12, { br: -1.25, bx: -14, by: -50, lr: -.6, ls: 1.85, qy: 1.16, qx: .9 }], [15, { br: 1.75, bx: 36, by: -4, lr: .15, ln: 16, ls: 2.05, qy: 1.05, qx: 1.06 }], [18, { br: 1.7, bx: 36, by: 0, lr: .3, ln: 10, ls: 1.95, qy: .92, qx: 1.14 }], [27, { br: 1.4, bx: 30, lr: .3, ls: 1.6 }], [38, {}]],
+  finish: [[0, { br: -.3, bx: -8 }], [11, { br: -1.35, bx: -30, by: -6, lr: -.5, ls: 1.6, qx: 1.1, qy: .92 }], [14, { br: -1.45, bx: -34, by: -8, lr: -.6, ls: 1.9, qx: 1.12, qy: .9 }], [18, { br: 1.5, bx: 48, by: -14, lr: .1, ln: 20, ls: 2.35, qy: 1.25, qx: .88 }], [24, { br: 1.7, bx: 46, by: -6, lr: .3, ln: 12, ls: 2.1, qy: 1.08 }], [32, { br: 1.2, bx: 32, lr: .3, ls: 1.6 }], [44, {}]],
+  al1: [[0, { br: -.6, lr: -.5 }], [4, { br: 1.1, bx: 18, lr: .3, ln: 12, ls: 1.55, qy: 1.1, qx: .94 }], [9, { br: 1.25, bx: 16, lr: .4, ln: 6, ls: 1.45 }], [16, {}]],
+  al2: [[0, { br: 1.4, bx: 12, lr: .3, ls: 1.4 }], [5, { br: .1, bx: 22, by: -12, lr: .7, ln: 16, ls: 1.65, qy: 1.12, qx: .93 }], [9, { br: -.7, bx: 8, by: -8, lr: .2, ls: 1.4 }], [16, {}]],
+  al3: [[0, { br: -.5, lr: -.4 }], [5, { br: 2.8, by: -10, lr: -.3, ln: 14, ls: 1.65 }], [10, { br: 7.5, bx: 24, lr: .2, ln: 14, ls: 1.9, qy: 1.1, qx: .94 }], [14, { br: 7.5, bx: 20, lr: .3, ls: 1.6 }], [22, { br: 6.283 }]],
+  ah: [[0, { br: -.3, by: -4 }], [8, { br: -1.2, by: -26, lr: -.5, ls: 1.6, qy: 1.1 }], [12, { br: 2.5, bx: 20, by: 4, lr: .1, ln: 16, ls: 2, qy: 1.2, qx: .9 }], [34, { br: 2.6, bx: 18, by: 4, lr: .05, ln: 10, ls: 1.85, qy: 1.14, qx: .93 }]],
   slide: [[0, { br: .1 }], [5, { br: 1.12, by: -4, lx: 8, lr: .42, ls: 1.6, qx: .92, qy: 1.12 }], [20, { br: 1.08, by: -4, lx: 6, lr: .42, ls: 1.55, qx: .94, qy: 1.1 }], [30, {}]],
   magic: [[0, { lr: .1 }], [7, { br: -.16, lx: -14, ly: -6, lr: -.9, ls: 1.35, qy: .92 }], [10, { br: .22, bx: 8, lx: 30, ly: 22, lr: 1.4, ls: 1.4, qy: 1.05 }], [12, { br: .18, bx: 8, lr: .3, ls: .3 }], [28, {}]],
   guard: [[0, { lx: 16, ly: 10, ls: 1.2 }], [4, { lx: 34, ly: 72, lr: .08, ls: 1.85, br: -.06, qy: .92, qx: 1.05 }]],
@@ -49,9 +50,13 @@ function heroPose(e) {
         p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .07; p.br = v * -.08; p.lr = -v * .25;
         if (e.gliding) { p.ls = 1.5; p.lf = Math.cos(T * 1.1); p.lr = 0; }
       } else if (Math.abs(e.vx) > .5) {
-        const run = e.running, w = T * (run ? .42 : .3), k = Math.abs(Math.sin(w));
-        p.by = -k * (run ? 9 : 6); p.br = Math.sin(w) * .07 + (run ? .16 : .04); p.qy = .95 + k * .08; p.qx = 1.04 - k * .06;
-        p.lr = run ? -.3 + Math.sin(w * 2) * .1 : Math.sin(w) * .12;
+        if (e.running) {                    // 滑行：貼著地面，身體壓低往前傾，像布丁一樣輕輕晃
+          const u = clamp(Math.abs(e.vx) / HERO.run, 0, 1), k = Math.sin(T * .45) * .025;
+          p.br = .2 * u; p.bx = 3 * u; p.qy = 1 - .13 * u + k; p.qx = 1 + .13 * u - k; p.lr = (-.75 + Math.sin(T * .6) * .1) * u; p.ls = 1 + .12 * u;
+        } else {
+          const w = T * .3, k = Math.abs(Math.sin(w));
+          p.by = -k * 6; p.br = Math.sin(w) * .07 + .04; p.qy = .95 + k * .08; p.qx = 1.04 - k * .06; p.lr = Math.sin(w) * .12;
+        }
       } else {
         const k = Math.sin(T * .075);
         p.qy = 1 + k * .018; p.qx = 1 - k * .014; p.lr = Math.sin(T * .05) * .05;
@@ -109,12 +114,13 @@ function drawHero(g, e) {
 
   // 香菜：頭頂的位置跟著身體旋轉、壓扁，甩出去時用莖連著
   const x0 = -18 * HK * p.qx * flip, y0 = -702 * HK * p.qy + 44, c = Math.cos(p.br), s = Math.sin(p.br);
-  const ax = x0 * c - y0 * s, ay = x0 * s + y0 * c - 44, x = ax + p.lx, y = ay + p.ly;
-  if (Math.hypot(p.lx, p.ly) > 5) {
-    const up = Math.min(34, Math.hypot(p.lx, p.ly) * .6);
+  const ax = x0 * c - y0 * s, ay = x0 * s + y0 * c - 44, dir = p.br + p.lr * .6;
+  const dx = p.lx + Math.sin(dir) * p.ln, dy = p.ly - Math.cos(dir) * p.ln, far = Math.hypot(dx, dy), x = ax + dx, y = ay + dy;
+  if (far > 5) {
+    const up = Math.min(34, far * .6);
     g.lineCap = 'round';
     for (const [w, col] of [[9.5, '#0d3f16'], [5.5, '#3fa232'], [1.8, '#93d95a']]) {
-      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + s * up + p.lx * .45, ay - c * up + Math.min(0, p.ly) * .4, x, y);
+      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + s * up + dx * .45, ay - c * up + Math.min(0, dy) * .4, x, y);
       g.lineWidth = w; g.strokeStyle = col; g.stroke();
     }
   }
