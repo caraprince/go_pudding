@@ -12,10 +12,10 @@ const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 
 const HERO_ANIM = {
   l1: [[0, { bend: -.4, st: 1.05 }], [2.5, { bend: -1.25, st: 1.4, lr: -.6, ls: 1.3 }], [5, { bend: 2.1, st: 1.85, lr: .1, ln: 10, ls: 1.5 }], [9, { bend: 2.3, st: 1.6, lr: .5, ln: 4, ls: 1.45 }], [15, { bend: -.2, st: .93, lr: -.4, qx: 1.06 }], [19, { bend: .08, st: 1.03, lr: .15 }], [24, {}]],
   l2: [[0, { bend: .5, low: .5 }], [3, { bend: -.45, st: .86, low: .3, lr: -.8, qx: 1.1, ls: 1.2 }], [4, { bend: 1.1, st: 1.1, low: 1, lr: -.4, ls: 1.35 }], [6, { bend: 1.55, st: 2.7, low: 1, wave: .45, ln: 14, ls: 1.5 }], [8, { bend: 1.55, st: 2.7, low: 1, wave: .15, lr: .1, ln: 18, ls: 1.5 }], [10, { bend: 1.35, st: 1.75, low: 1, wave: .25, lr: -.5, ln: 6, ls: 1.35 }], [12, { bend: .5, st: 1.02, low: .6, wave: .2, lr: -.9, ls: 1.2 }], [15, { bend: -.35, st: .94, lr: -.6, qx: 1.06 }], [19, { bend: .12, st: 1.05, lr: .3 }], [24, {}]],
-  l3: [[0, { bend: .3, st: .92, qx: 1.08 }], [3, { bend: 1, st: 1.25, lr: -.3, ls: 1.3 }], [6, { bend: 1.45, st: 1.9, ln: 8, ls: 1.6 }], [15, { bend: 1.5, st: 2, lr: .1, ln: 10, ls: 1.65 }], [20, { bend: 1.7, st: 1.45, lr: .5, ls: 1.45 }], [26, { bend: -.18, st: .93, lr: -.4, qx: 1.07 }], [30, { bend: .08, st: 1.03, lr: .15 }], [34, {}]],
+  l3: [[0, { bend: -.3 }], [6, { bend: -1.6, st: 1.5, lr: -.6, ls: 1.6 }], [7.5, { bend: -1.75, st: 1.65, lr: -.7, ls: 1.8, qx: 1.06 }], [10, { bend: 1.7, st: 2.4, lr: .1, ln: 12, ls: 2.1 }], [15, { bend: 1.9, st: 1.95, lr: .4, ln: 5, ls: 1.9 }], [20, { bend: 1.3, st: 1.3, lr: .3, ls: 1.5 }], [26, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [30, { bend: .12, st: 1.04, lr: .2 }], [34, {}]],
   launch: [[0, { bend: .8, st: .95 }], [5, { bend: 1.6, st: 1.15, lr: .4, ls: 1.35, qx: 1.08 }], [7, { bend: .9, st: 1.7, lr: .5, ln: 8, ls: 1.7 }], [9, { bend: -.3, st: 2.15, lr: -.05, ln: 12, ls: 1.85 }], [17, { bend: -.75, st: 1.6, lr: -.5, ls: 1.5 }], [24, { bend: .15, st: .86, lr: .4, qx: 1.12 }], [29, { bend: -.1, st: 1.06, lr: -.2 }], [34, {}]],
   h: [[0, { bend: -.2 }], [9, { bend: -1.45, st: 1.4, lr: -.5, ls: 1.6 }], [11, { bend: -1.7, st: 1.5, lr: -.7, ls: 1.8, qx: 1.05 }], [13, { bend: 1.65, st: 2, lr: .1, ln: 10, ls: 2 }], [18, { bend: 1.85, st: 1.6, lr: .4, ls: 1.9, qx: 1.08 }], [25, { bend: 1.5, st: 1.3, lr: .35, ls: 1.5 }], [31, { bend: -.2, st: .92, lr: -.45, qx: 1.08 }], [35, { bend: .12, st: 1.03, lr: .15 }], [38, {}]],
-  finish: [[0, { bend: -.3 }], [11, { bend: -1.6, st: 1.55, lr: -.5, ls: 1.6 }], [13, { bend: -1.85, st: 1.7, lr: -.7, ls: 1.9, qx: 1.08 }], [15, { bend: 1.45, st: 2.5, lr: .1, ln: 12, ls: 2.25 }], [24, { bend: 1.7, st: 2, lr: .35, ln: 5, ls: 2 }], [31, { bend: 1.3, st: 1.35, lr: .3, ls: 1.5 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [40, { bend: .15, st: 1.04, lr: .2 }], [44, {}]],
+  finish: [[0, { bend: .3, st: .92, qx: 1.08 }], [6, { bend: .9, st: .95, low: 1, lr: -.4, ls: 1.4, qx: 1.12 }], [9, { bend: 1.6, st: 2.1, low: 1, ln: 10, ls: 1.8, qy: .92, qx: 1.05 }], [18, { bend: 1.62, st: 2.35, low: 1, lr: .1, ln: 14, ls: 2, qy: .92, qx: 1.05 }], [24, { bend: 1.6, st: 1.9, low: 1, lr: .3, ln: 5, ls: 1.8 }], [31, { bend: 1, st: 1.2, low: .5, lr: .3, ls: 1.4 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [41, { bend: .12, st: 1.04, lr: .2 }], [46, {}]],
   al1: [[0, { br: -.3, bend: -.5, lr: -.5 }], [3, { br: .35, bend: 1.05, bx: 8, st: 1.4, lr: .2, ln: 6, ls: 1.45 }], [9, { br: .35, bend: 1.15, bx: 8, st: 1.25, lr: .4, ls: 1.4 }], [16, {}]],
   al2: [[0, { br: .4, bend: 1, bx: 6, st: 1.1, lr: .3, ls: 1.3 }], [4, { br: .1, bend: .2, bx: 14, by: -6, st: 1.6, lr: .6, ln: 8, ls: 1.55 }], [9, { br: -.2, bend: -.7, bx: 6, st: 1.25, lr: .1, ls: 1.4 }], [16, {}]],
   al3: [[0, { br: -.3, bend: -.4, lr: -.4 }], [5, { br: 2.6, bend: .5, by: -10, st: 1.35, lr: -.3, ln: 6, ls: 1.6 }], [10, { br: 6.7, bend: 1.1, bx: 14, st: 1.6, lr: .2, ln: 8, ls: 1.8 }], [14, { br: 6.7, bend: 1.1, bx: 12, st: 1.35, lr: .3, ls: 1.6 }], [22, { br: 6.283 }]],
@@ -26,10 +26,10 @@ const HERO_ANIM = {
   ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [82, { by: -78, ls: 2.8 }], [96, { qy: .8, qx: 1.15 }], [104, {}]]
 };
 
-// 鞭子：越靠近香菜的部分，動作晚越多格，甩動才會從底部一路傳到末端。whirl 是第三下轉圈的角度
-const WHIP = { l1: 3, l2: 1.2, l3: 3 };
-const whirl = t => t < 3 ? -.3 * t : Math.min(Math.PI * 2, -.9 + (t - 3) * .653);
-function whipPose(move, t) { const p = keyframes(POSE, HERO_ANIM[move], t); if (move === 'l3') p.spin = whirl(t); return p; }
+// 鞭子：越靠近香菜的部分，動作晚越多格，甩動才會從底部一路傳到末端。whirl 是收尾轉圈的角度：先往回扭，再轉一整圈
+const WHIP = { l1: 3, l2: 1.2, l3: 3, finish: .8 };
+const whirl = t => t < 6 ? -.2 * t : Math.min(Math.PI * 2, -1.2 + (t - 6) * .7);
+function whipPose(move, t) { const p = keyframes(POSE, HERO_ANIM[move], t); if (move === 'finish') p.spin = whirl(t); return p; }
 
 function heroPose(e) {
   const t = e.t, T = e.age;
@@ -136,7 +136,7 @@ function spine(p) {
     const v = clamp((u - lerp(.12, .04, p.low)) / lerp(.5, .32, p.low), 0, 1), most = len * k / (w * lerp(70, 52, p.low));
     bend += clamp(q.bend * v * v * (3 - 2 * v) - bend, -most, most);                // 彎得比身體寬度還急時內側會打結，超過的部分往上分攤
     // 轉圈時把彎曲的方向投影到畫面上：轉向鏡頭會往下、變短，轉到背後會往上
-    const sx = Math.sin(bend) * Math.cos(q.spin), sy = Math.max(.3, Math.cos(bend) - .3 * Math.sin(bend) * Math.sin(q.spin)), a = q.spin ? Math.atan2(sx, sy) : bend + (p.wave && p.wave * Math.sin(v * 7 - p.phase) * v), near = q.spin ? clamp(Math.hypot(sx, sy), .4, 1) : 1;
+    const sx = Math.sin(bend) * Math.cos(q.spin), sy = Math.max(lerp(.35, .04, Math.abs(Math.cos(q.spin))), Math.cos(bend) - .2 * Math.sin(bend) * Math.sin(q.spin)), a = q.spin ? Math.atan2(sx, sy) : bend + (p.wave && p.wave * Math.sin(v * 7 - p.phase) * v), near = q.spin ? clamp(Math.hypot(sx, sy), .4, 1) : 1;
     pts.push({ x, y, a, k, w, back: Math.sin(bend) * Math.sin(q.spin) < -.25 });     // 拉長的地方變細，貼地的底部維持原寬
     x += Math.sin(a) * len * k * near; y -= Math.cos(a) * len * k * near;
   }

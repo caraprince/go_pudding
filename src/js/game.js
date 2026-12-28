@@ -9,14 +9,15 @@ const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
-   sweep 分段的攻擊範圍 [開始, 結束, box]，給轉圈的招式用；trail 沿著香菜畫出軌跡 */
+   sweep 分段的攻擊 [開始, 結束, box, 和整招不同的數值]，給轉圈的招式用，會把敵人往外打；trail 沿著香菜畫出軌跡 */
 const MOVES = {
   l1: { dur: 24, act: [6, 10], box: [0, 108, 0, 135], dmg: 6, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
   l2: { dur: 24, act: [6, 9], box: [0, 142, 0, 95], dmg: 6, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
-  l3: { dur: 34, act: [6, 19], box: [-118, 118, 0, 105], sweep: [[6, 9, [0, 118, 0, 105]], [10, 14, [-118, 0, 0, 105]], [15, 19, [0, 118, 0, 105]]], dmg: 5, kb: 2.4, rehit: 6, stop: 4, next: 20, push: 3, snd: 'swing', trail: 1 },
+  l3: { dur: 34, act: [11, 15], box: [0, 130, 0, 135], dmg: 12, kb: 2.6, stop: 8, next: 20, push: 4, snd: 'swingBig', trail: 1, thud: 13 },
   launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
   h: { dur: 38, act: [13, 18], box: [0, 118, 0, 125], dmg: 17, launch: [6.5, 7], power: 2, stop: 10, next: 30, push: 4, snd: 'swingBig', arc: [8, 52, 120, -1.4, .5], thud: 16 },
-  finish: { dur: 44, act: [15, 20], box: [-10, 130, 0, 130], dmg: 22, launch: [15, 7], power: 3, bowl: 1, stop: 15, next: 38, push: 6, snd: 'swingBig', arc: [8, 58, 146, -1.4, .4] },
+  finish: { dur: 46, act: [8, 21], box: [-140, 140, 0, 100], power: 3, bowl: 1, launch: [15, 7], dmg: 17, rehit: 6, stop: 13, next: 38, push: 4, snd: 'swingBig', trail: 1, sweep: [
+    [8, 11, [0, 140, 0, 100], { dmg: 6, launch: null, kb: 1, stop: 4, bowl: 0 }], [12, 16, [-140, 0, 0, 100]], [17, 21, [0, 140, 0, 100]]] },
   al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
   al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
   al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
@@ -328,11 +329,12 @@ function stepAttack(h, dir) {
   if (t === m.act[0] && m.arc) { Sound.play(m.snd); fx('arc', { follow: h, x: 0, y: 0, z: h.z, face: h.face, arc: m.arc, rev: m.rev, life: 11, big: m.stop > 7 }); }
   if (m.thud && t === m.thud) { shake(6); fx('ring', { x: h.x + h.face * 70, y: 2, z: h.z, r: 60, life: 16, flat: 1, color: '#ffd98a' }); Sound.play('land'); }
   if (m.arc && (t === m.act[0] - 1 || t === m.act[0] + 1)) fx('ghost', { x: h.x, y: h.y, z: h.z, life: 8, flat: 1, e: { ...h } });      // 甩出去的殘影
+  if (m.sweep && t >= m.act[0] && t <= m.act[1]) { const a = whirl(t - 1); if (t % 2 === 0) fx('puff', { x: h.x + h.face * Math.cos(a) * 46, y: 3, z: h.z, r: 10, life: 14, vx: h.face * Math.cos(a) * 1.5 }); if (t === m.act[0]) fx('ring', { x: h.x, y: 2, z: h.z, r: 125, life: 20, flat: 1, color: '#d8f5a0' }); }
   if ((m.arc || m.trail) && h.y <= 0 && t === m.act[0]) fx('puff', { x: h.x - h.face * 26, y: 4, z: h.z, r: 11, life: 14, vx: -h.face });
-  const box = m.sweep ? m.sweep.find(w => t >= w[0] && t <= w[1])?.[2] : m.box;
+  const part = m.sweep?.find(w => t >= w[0] && t <= w[1]), box = m.sweep ? part?.[2] : m.box, hit = part?.[3] ? { ...m, ...part[3] } : m;
   if (box && t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
-    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, m, h.face, h.x)) h.hits.set(f.id, t);
+    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) h.hits.set(f.id, t);
     for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, box, s)) {      // 把火球打回去
       s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e'); G.fx.push({ type: 'word', s: '打回去！', x: h.x, y: 130, z: h.z, vx: 0, vy: .8, t: 0, life: 40, color: '#ffd23e' });
     }
