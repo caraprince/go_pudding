@@ -61,7 +61,7 @@ function drawFx(g, f, cam) {
     case 'dot': if (f.leaf) { g.rotate(f.t * .3 + f.r); g.fillStyle = f.color; g.beginPath(); g.ellipse(0, 0, f.r * 1.7, f.r * .8, 0, 0, 7); g.fill(); } else { g.fillStyle = f.color; g.beginPath(); g.arc(0, 0, f.r * (1 - k * .6), 0, 7); g.fill(); } break;
     case 'puff': g.fillStyle = 'rgba(255,236,215,.6)'; for (const [a, b] of [[-.7, 0], [.6, -.2], [0, -.6]]) { g.beginPath(); g.arc(a * f.r * (1 + k), b * f.r * (1 + k), f.r * (.45 + k * .5), 0, 7); g.fill(); } break;
     case 'ring': g.strokeStyle = f.color; g.lineWidth = 7 * (1 - k); g.beginPath(); g.ellipse(0, 0, f.r * easeOut(k), f.r * .2 * easeOut(k), 0, 0, 7); g.stroke(); break;
-    case 'ghost': g.globalAlpha = .35 * (1 - k); drawHero(g, f.e); break;
+    case 'ghost': g.globalAlpha = .35 * (1 - k); drawGhost(g, f); break;
     case 'smear': g.globalAlpha = (1 - k) * .5; g.fillStyle = '#c9752f'; g.beginPath(); g.ellipse(0, 1, f.r, 6 * (1 - k * .6), 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,225,160,.6)'; g.beginPath(); g.ellipse(0, -1, f.r * .7, 2 * (1 - k), 0, 0, 7); g.fill(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
     case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
@@ -104,6 +104,7 @@ function drawHud(g) {
     const b = clamp(G.boss.hp / G.boss.hpMax, 0, 1); HUD.boss = b > HUD.boss ? b : Math.max(b, HUD.boss - .004);
     text(g, '榴槤大王', 840, 21, 16, '#ffe08a', { align: 'right', line: 4 }); bar(g, 470, 34, 370, 16, b, '#d6e25a', '#7d9a22', HUD.boss);
   }
+  if (G.practice) text(g, `練習模式　打倒 ${G.stat.ko}　最大連擊 ${G.stat.best}`, 24, 94, 15, '#fff3d6', { align: 'left', line: 4, weight: 700 });
   if (G.combo > 1) {
     if (G.combo !== HUD.lastCombo) HUD.pop = 1;
     HUD.pop *= .85; g.save(); g.translate(W - 118, 136); g.rotate(-.06); g.scale(1 + HUD.pop * .4, 1 + HUD.pop * .4); g.globalAlpha = Math.min(1, G.comboT / 20);
@@ -148,8 +149,15 @@ const Menu = {
       { t: '手把震動', v: Opt.rumble ? '開' : '關', go() { Opt.rumble = !Opt.rumble; Sound.volume(); }, side() { this.go(); } },
       ...(Device.installed ? [] : [{ t: document.fullscreenElement ? '離開全螢幕' : '全螢幕', go: goFull }])
     ];
-    if (m.name === 'title') return [{ t: '開始遊戲', go: () => { this.reset(); startGame(); } }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '版本資訊', go: () => this.open('version') }];
+    if (m.name === 'title') return [{ t: '開始遊戲', go: () => { this.reset(); startGame(); } }, { t: '練習模式', go: () => { this.reset(); startPractice(); } }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '版本資訊', go: () => this.open('version') }];
     if (m.name === 'options') return [...common, { t: '返回', go: () => this.close() }];
+    if (m.name === 'pause' && G.practice) {
+      const set = (k, v) => { Practice[k] = v; Practice.save(); }, n = PRACTICE_KINDS.length;
+      const kind = d => { set('kind', (Practice.kind + d + n) % n); G.foes = []; G.shots = []; G.boss = null; }, count = d => set('count', (Practice.count - 1 + d + 6) % 6 + 1), hit = () => set('hit', !Practice.hit), solo = PRACTICE_KINDS[Practice.kind][1][0] === 'boss';
+      return [{ t: '繼續', go: () => this.close() }, { t: '敵人種類', v: PRACTICE_KINDS[Practice.kind][0], side: kind, go: () => kind(1) },
+        { t: '敵人數量', v: solo ? '1' : String(Practice.count), side: count, go: () => count(1) }, { t: '敵人攻擊', v: Practice.hit ? '開' : '關', side: hit, go: hit },
+        { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '重新開始', go: () => { this.reset(); startPractice(); } }, { t: '回標題', go: toTitle }];
+    }
     if (m.name === 'pause') return [{ t: '繼續', go: () => this.close() }, ...common, { t: '重新開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'lose') return [{ t: '從這一區再挑戰', go: () => { this.reset(); const s = G.stat; s.retry++; startGame(G.zone, s); } }, { t: '從頭開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'win') return [{ t: '再玩一次', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
@@ -199,10 +207,10 @@ const Menu = {
     else if (m.name === 'help') { this.help(g); row(items[0], 0, W / 2 - 90, 480, 180, 40, 20); }
     else {
       let y = 0, w = 320, rh = 44, x = W / 2 - w / 2;
-      if (m.name === 'title') { y = 320; w = 230; x = 90; rh = 40; }
+      if (m.name === 'title') { y = 298; w = 230; x = 90; rh = 36; }
       else if (m.name === 'win') { this.result(g); y = 410; }
       else if (m.name === 'lose') { text(g, '布丁塌了…', W / 2, 170, 60, '#ffb39a', { line: 10 }); y = 270; }
-      else { text(g, m.name === 'pause' ? '暫停' : '設定', W / 2, 62, 38, '#ffcf5a', { line: 8 }); y = 104; rh = 41; if (m.msg) text(g, m.msg, W / 2, 522, 17, '#ffb39a', { weight: 700 }); }
+      else { text(g, m.name === 'pause' ? G.practice ? '練習模式' : '暫停' : '設定', W / 2, 62, 38, '#ffcf5a', { line: 8 }); y = 104; rh = 41; if (m.msg) text(g, m.msg, W / 2, 522, 17, '#ffb39a', { weight: 700 }); }
       items.forEach((it, i) => row(it, i, x, y + i * (rh + 4), w, rh, 22));
     }
     g.restore();
@@ -217,7 +225,7 @@ const Menu = {
     }
     g.restore();
     text(g, '香菜布丁 夜市大亂鬥', 330, 272, 27, '#fff3d6', { line: 7 });
-    text(g, '試玩版', 520, 306, 18, '#ffcf5a', { line: 5 });
+    text(g, '試玩版', 506, 274, 18, '#ffcf5a', { line: 5 });
     text(g, `© 2026 caraprince　v${CHANGELOG[0].v}（${CHANGELOG[0].date}）`, 24, H - 22, 15, '#cbb8cf', { align: 'left', weight: 700, line: 4 });
     const pad = Input.padId !== null;
     text(g, pad ? '✔ 手把已連線' : '接上手把後按任意鈕就能使用', W - 24, H - 46, 16, pad ? '#a5e67a' : '#e8d6e6', { align: 'right', weight: 700, line: 4 });

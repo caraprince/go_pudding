@@ -6,20 +6,21 @@
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
 // bx by br 身體位移和旋轉（1.57 是往前倒平）；qx qy 壓扁拉長；lr 香菜相對身體的方向；ln 香菜沿著自己的方向伸長多少（中間會長出莖）
-// lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉。6.28 是轉完一整圈
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// 地面的招式都是：往後蓄力 → 拉長甩出去 → 打中時壓低 → 彈回來多晃一下。甩到底的時間要對上 MOVES 的 act，打中停格時才好看
 const HERO_ANIM = {
-  l1: [[0, { br: -.35, bx: -8, lr: -.5, qx: 1.06, qy: .94 }], [2, { br: -.5, bx: -12, lr: -.7, qx: 1.08, qy: .92 }], [5, { br: 1.05, bx: 24, by: -8, lr: .3, ln: 12, ls: 1.5, qy: 1.12, qx: .93 }], [10, { br: 1.15, bx: 24, by: -5, lr: .45, ln: 9, ls: 1.45, qy: 1.05 }], [20, {}]],
-  l2: [[0, { br: .7, bx: 14, lr: .2, ls: 1.2 }], [4, { br: -.95, bx: -8, by: -20, lr: -.6, ls: 1.4, qy: 1.1, qx: .94 }], [8, { br: 1.45, bx: 32, by: -8, lr: .3, ln: 14, ls: 1.65, qy: 1.14, qx: .92 }], [13, { br: 1.55, bx: 32, by: -3, lr: .5, ln: 8, ls: 1.5 }], [22, {}]],
-  l3: [[0, { br: .2, bx: 4 }], [4, { br: -.8, bx: -14, by: -4, lr: -.5, qy: .9, qx: 1.1 }], [8, { br: 3, bx: 4, by: -34, lr: -.35, ln: 14, ls: 1.6 }], [12, { br: 7.4, bx: 30, by: -14, lr: .25, ln: 14, ls: 1.75, qy: 1.12, qx: .93 }], [17, { br: 7.55, bx: 28, by: -5, lr: .4, ln: 6, ls: 1.5 }], [26, { br: 6.283 }]],
-  launch: [[0, { br: .7, bx: 6, qy: .85, qx: 1.12 }], [5, { br: 1.5, bx: 14, by: 6, lr: .4, ls: 1.35, qy: .84, qx: 1.12 }], [10, { br: -.5, bx: 20, by: -46, lr: .3, ln: 18, ls: 1.9, qy: 1.22, qx: .88 }], [18, { br: -4.6, bx: 8, by: -52, lr: -.2, ln: 6, ls: 1.5 }], [26, { br: -6.283, by: -10, qy: 1.05 }], [34, { br: -6.283 }]],
-  h: [[0, { br: -.2, by: -4 }], [9, { br: -1.15, bx: -16, by: -44, lr: -.5, ls: 1.6, qy: 1.14, qx: .92 }], [12, { br: -1.25, bx: -14, by: -50, lr: -.6, ls: 1.85, qy: 1.16, qx: .9 }], [15, { br: 1.75, bx: 36, by: -4, lr: .15, ln: 16, ls: 2.05, qy: 1.05, qx: 1.06 }], [18, { br: 1.7, bx: 36, by: 0, lr: .3, ln: 10, ls: 1.95, qy: .92, qx: 1.14 }], [27, { br: 1.4, bx: 30, lr: .3, ls: 1.6 }], [38, {}]],
-  finish: [[0, { br: -.3, bx: -8 }], [11, { br: -1.35, bx: -30, by: -6, lr: -.5, ls: 1.6, qx: 1.1, qy: .92 }], [14, { br: -1.45, bx: -34, by: -8, lr: -.6, ls: 1.9, qx: 1.12, qy: .9 }], [18, { br: 1.5, bx: 48, by: -14, lr: .1, ln: 20, ls: 2.35, qy: 1.25, qx: .88 }], [24, { br: 1.7, bx: 46, by: -6, lr: .3, ln: 12, ls: 2.1, qy: 1.08 }], [32, { br: 1.2, bx: 32, lr: .3, ls: 1.6 }], [44, {}]],
-  al1: [[0, { br: -.6, lr: -.5 }], [4, { br: 1.1, bx: 18, lr: .3, ln: 12, ls: 1.55, qy: 1.1, qx: .94 }], [9, { br: 1.25, bx: 16, lr: .4, ln: 6, ls: 1.45 }], [16, {}]],
-  al2: [[0, { br: 1.4, bx: 12, lr: .3, ls: 1.4 }], [5, { br: .1, bx: 22, by: -12, lr: .7, ln: 16, ls: 1.65, qy: 1.12, qx: .93 }], [9, { br: -.7, bx: 8, by: -8, lr: .2, ls: 1.4 }], [16, {}]],
-  al3: [[0, { br: -.5, lr: -.4 }], [5, { br: 2.8, by: -10, lr: -.3, ln: 14, ls: 1.65 }], [10, { br: 7.5, bx: 24, lr: .2, ln: 14, ls: 1.9, qy: 1.1, qx: .94 }], [14, { br: 7.5, bx: 20, lr: .3, ls: 1.6 }], [22, { br: 6.283 }]],
-  ah: [[0, { br: -.3, by: -4 }], [8, { br: -1.2, by: -26, lr: -.5, ls: 1.6, qy: 1.1 }], [12, { br: 2.5, bx: 20, by: 4, lr: .1, ln: 16, ls: 2, qy: 1.2, qx: .9 }], [34, { br: 2.6, bx: 18, by: 4, lr: .05, ln: 10, ls: 1.85, qy: 1.14, qx: .93 }]],
-  slide: [[0, { br: .1 }], [5, { br: 1.12, by: -4, lx: 8, lr: .42, ls: 1.6, qx: .92, qy: 1.12 }], [20, { br: 1.08, by: -4, lx: 6, lr: .42, ls: 1.55, qx: .94, qy: 1.1 }], [30, {}]],
+  l1: [[0, { bend: -.35, lr: -.4 }], [2, { bend: -.7, st: 1.08, lr: -.7, qx: 1.05 }], [4, { bend: 1.3, st: 1.5, lr: .1, ln: 6, ls: 1.4 }], [10, { bend: 1.45, st: 1.32, lr: .5, ls: 1.35 }], [15, { bend: -.22, st: .95, lr: -.35, qx: 1.05 }], [20, {}]],
+  l2: [[0, { bend: .9, st: 1.15, lr: .3, ls: 1.2 }], [3, { bend: -1.15, st: 1.3, lr: -.6, ls: 1.35 }], [6, { bend: 1.5, st: 1.7, lr: .1, ln: 8, ls: 1.55 }], [13, { bend: 1.65, st: 1.4, lr: .5, ls: 1.4 }], [18, { bend: -.17, st: .94, lr: -.4, qx: 1.06 }], [22, {}]],
+  l3: [[0, { bend: .3, st: .9, qx: 1.08 }], [3, { bend: -1.65, st: 1.5, lr: -.4, ls: 1.5 }], [5, { bend: -.2, st: 1.85, lr: -.5, ln: 8, ls: 1.6 }], [7, { bend: 1.7, st: 1.7, lr: .1, ln: 8, ls: 1.65 }], [16, { bend: 1.8, st: 1.4, lr: .5, ls: 1.45 }], [22, { bend: -.18, st: .93, lr: -.4, qx: 1.07 }], [26, {}]],
+  launch: [[0, { bend: .8, st: .95 }], [5, { bend: 1.6, st: 1.15, lr: .4, ls: 1.35, qx: 1.08 }], [7, { bend: .9, st: 1.7, lr: .5, ln: 8, ls: 1.7 }], [9, { bend: -.3, st: 2.15, lr: -.05, ln: 12, ls: 1.85 }], [17, { bend: -.75, st: 1.6, lr: -.5, ls: 1.5 }], [24, { bend: .15, st: .86, lr: .4, qx: 1.12 }], [29, { bend: -.1, st: 1.06, lr: -.2 }], [34, {}]],
+  h: [[0, { bend: -.2 }], [9, { bend: -1.45, st: 1.4, lr: -.5, ls: 1.6 }], [11, { bend: -1.7, st: 1.5, lr: -.7, ls: 1.8, qx: 1.05 }], [13, { bend: 1.65, st: 2, lr: .1, ln: 10, ls: 2 }], [18, { bend: 1.85, st: 1.6, lr: .4, ls: 1.9, qx: 1.08 }], [25, { bend: 1.5, st: 1.3, lr: .35, ls: 1.5 }], [31, { bend: -.2, st: .92, lr: -.45, qx: 1.08 }], [35, { bend: .12, st: 1.03, lr: .15 }], [38, {}]],
+  finish: [[0, { bend: -.3 }], [11, { bend: -1.6, st: 1.55, lr: -.5, ls: 1.6 }], [13, { bend: -1.85, st: 1.7, lr: -.7, ls: 1.9, qx: 1.08 }], [15, { bend: 1.45, st: 2.5, lr: .1, ln: 12, ls: 2.25 }], [24, { bend: 1.7, st: 2, lr: .35, ln: 5, ls: 2 }], [31, { bend: 1.3, st: 1.35, lr: .3, ls: 1.5 }], [36, { bend: -.22, st: .9, lr: -.5, qx: 1.1 }], [40, { bend: .15, st: 1.04, lr: .2 }], [44, {}]],
+  al1: [[0, { br: -.3, bend: -.5, lr: -.5 }], [3, { br: .35, bend: 1.05, bx: 8, st: 1.4, lr: .2, ln: 6, ls: 1.45 }], [9, { br: .35, bend: 1.15, bx: 8, st: 1.25, lr: .4, ls: 1.4 }], [16, {}]],
+  al2: [[0, { br: .4, bend: 1, bx: 6, st: 1.1, lr: .3, ls: 1.3 }], [4, { br: .1, bend: .2, bx: 14, by: -6, st: 1.6, lr: .6, ln: 8, ls: 1.55 }], [9, { br: -.2, bend: -.7, bx: 6, st: 1.25, lr: .1, ls: 1.4 }], [16, {}]],
+  al3: [[0, { br: -.3, bend: -.4, lr: -.4 }], [5, { br: 2.6, bend: .5, by: -10, st: 1.35, lr: -.3, ln: 6, ls: 1.6 }], [10, { br: 6.7, bend: 1.1, bx: 14, st: 1.6, lr: .2, ln: 8, ls: 1.8 }], [14, { br: 6.7, bend: 1.1, bx: 12, st: 1.35, lr: .3, ls: 1.6 }], [22, { br: 6.283 }]],
+  ah: [[0, { br: -.2, bend: -.3, by: -4 }], [7, { br: -.5, bend: -1.1, by: -20, st: 1.35, lr: -.5, ls: 1.6 }], [10, { br: 1.1, bend: 1.3, bx: 8, by: -14, st: 1.65, lr: .1, ln: 10, ls: 1.95 }], [34, { br: 1.1, bend: 1.4, bx: 8, by: -14, st: 1.45, lr: .05, ln: 6, ls: 1.85 }]],
+  slide: [[0, { bend: -.3 }], [4, { bend: 1.3, st: 1.5, lr: .35, ls: 1.6 }], [20, { bend: 1.4, st: 1.35, lr: .42, ls: 1.55 }], [26, { bend: -.25, st: .94, lr: -.3 }], [30, {}]],
   magic: [[0, { lr: .1 }], [7, { br: -.16, lx: -14, ly: -6, lr: -.9, ls: 1.35, qy: .92 }], [10, { br: .22, bx: 8, lx: 30, ly: 22, lr: 1.4, ls: 1.4, qy: 1.05 }], [12, { br: .18, bx: 8, lr: .3, ls: .3 }], [28, {}]],
   guard: [[0, { lx: 16, ly: 10, ls: 1.2 }], [4, { lx: 34, ly: 72, lr: .08, ls: 1.85, br: -.06, qy: .92, qx: 1.05 }]],
   ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [82, { by: -78, ls: 2.8 }], [96, { qy: .8, qx: 1.15 }], [104, {}]]
@@ -100,6 +101,53 @@ function heroFace(g, e) {          // 單位：原圖 4 倍座標，y 以原圖�
   g.restore();
 }
 
+/* 彎曲拉長：把身體切成一片片，沿著從底部長出來的曲線排上去。底部不動，臉的下面拉得最長、彎得最多 */
+const SPINE = 26, BODY_LOW = 13, BODY_TALL = 810;      // 片數；原圖座標裡身體的底部和高度
+let bodyMad = null;                                   // 攻擊時的身體加表情，畫好一次就重複用
+function madBody() {
+  if (bodyMad) return bodyMad;
+  const c = bodyMad = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = 470; c.height = 440;
+  g.scale(.5, .5); g.translate(470, 797);
+  g.drawImage(IMG.body, -470, -797, 940, 880); heroFace(g, { state: 'atk', age: 0 });
+  return c;
+}
+function spine(p) {
+  const pts = [], len = BODY_TALL * HK * p.qy / SPINE;
+  let x = 0, y = BODY_LOW * HK, a = 0;
+  for (let i = 0; i <= SPINE; i++) {
+    const u = i / SPINE, d = (u - .2) / .24, k = Math.max(.3, 1 + (p.st - 1) * (.5 + (Math.abs(d) < 1 ? 2 * Math.cos(d * Math.PI / 2) ** 2 : 0)));
+    const w = p.qx * lerp(1, k ** -.4, clamp(u / .28, 0, 1)), v = clamp((u - .12) / .5, 0, 1), most = len * k / (w * 70);
+    a += clamp(p.bend * v * v * (3 - 2 * v) - a, -most, most);                      // 彎得比身體寬度還急時內側會打結，超過的部分往上分攤
+    pts.push({ x, y, a, k, w });                                                    // 拉長的地方變細，貼地的底部維持原寬
+    x += Math.sin(a) * len * k; y -= Math.cos(a) * len * k;
+  }
+  return pts;
+}
+function drawBent(g, pts, flip) {
+  // 每一片分左右兩塊、每塊兩個三角形，用斜切變形貼圖，相鄰的邊會剛好對齊
+  const img = madBody(), rows = BODY_TALL / 2 / SPINE, low = (797 + BODY_LOW) / 2, half = 235, side = half * 2 * HK * flip;
+  const at = (i, c) => { const q = pts[clamp(i, 0, SPINE)], out = i < 0 ? 6 * HK : i > SPINE ? -6 * HK : 0, d = c * side * q.w; return [q.x + Math.cos(q.a) * d - Math.sin(q.a) * out, q.y + Math.sin(q.a) * d + Math.cos(q.a) * out]; };
+  const E = 1.5;                                 // 每塊多畫一點，蓋住接縫
+  const tri = (uv, ps, clip) => {
+    const [[u0, v0], [u1, v1], [u2, v2]] = uv, [p0, p1, p2] = ps, det = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+    const f = k => [((p1[k] - p0[k]) * (v2 - v0) - (p2[k] - p0[k]) * (v1 - v0)) / det, ((p2[k] - p0[k]) * (u1 - u0) - (p1[k] - p0[k]) * (u2 - u0)) / det], [a, c] = f(0), [b, d] = f(1);
+    g.save(); g.transform(a, b, c, d, p0[0] - a * u0 - c * v0, p0[1] - b * u0 - d * v0);
+    if (clip) { g.beginPath(); for (const q of clip) g.lineTo(q[0], q[1]); g.closePath(); g.clip(); }
+    const x = Math.max(0, Math.min(u0, u1, u2) - E), y = Math.max(0, Math.min(v0, v1, v2) - E), w = Math.min(470, Math.max(u0, u1, u2) + E) - x, h = Math.min(440, Math.max(v0, v1, v2) + E) - y;
+    g.drawImage(img, x, y, w, h, x, y, w, h);
+    g.restore();
+  };
+  for (let i = -1; i <= SPINE; i++) {
+    const v0 = i < 0 ? low + 3 : low - i * rows, v1 = i === SPINE ? low - SPINE * rows - 3 : low - (i + 1) * rows;
+    for (const c of [-1, 1]) {                   // 先用靠外側的三角形畫滿整塊，再疊上靠中線的三角形
+      const u = half + c * half, o = at(i, c), m = at(i, 0), ot = at(i + 1, c), mt = at(i + 1, 0);
+      tri([[u, v0], [half, v0], [u, v1]], [o, m, ot]);
+      tri([[half, v0], [half, v1], [u, v1]], [m, mt, ot], [[half - c * E, v0 + E], [half - c * E, v1 - E], [u, v1 - E], [u, v1]]);
+    }
+  }
+}
+
 function drawHero(g, e) {
   const p = heroPose(e), min = v => Math.abs(v) < .35 ? (v < 0 ? -.35 : .35) : v;      // 轉身時不要扁成一條線
   const flip = min(p.flip);
@@ -108,27 +156,46 @@ function drawHero(g, e) {
   g.translate(p.bx, p.by);
   g.save();
   g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
-  g.scale(p.qx * flip * HK, p.qy * HK);
-  g.drawImage(IMG.body, -470, -797, 940, 880);
-  if (flip > 0) heroFace(g, e);
+  const bent = p.bend || p.st !== 1 ? spine(p) : null;
+  if (bent) drawBent(g, bent, flip);
+  else {
+    g.scale(p.qx * flip * HK, p.qy * HK);
+    g.drawImage(IMG.body, -470, -797, 940, 880);
+    if (flip > 0) heroFace(g, e);
+  }
   g.restore();
 
-  // 香菜：頭頂的位置跟著身體旋轉、壓扁，甩出去時用莖連著
-  const x0 = -18 * HK * p.qx * flip, y0 = -702 * HK * p.qy + 44, c = Math.cos(p.br), s = Math.sin(p.br);
-  const ax = x0 * c - y0 * s, ay = x0 * s + y0 * c - 44, dir = p.br + p.lr * .6;
+  // 香菜：頭頂的位置跟著身體旋轉、彎曲、壓扁，甩出去時用莖連著
+  let hx = -18 * HK * p.qx * flip, hy = -702 * HK * p.qy, tip = p.br;
+  if (bent) { const q = bent[Math.round(SPINE * (BODY_LOW + 702) / BODY_TALL)]; hx = q.x + Math.cos(q.a) * -18 * HK * flip; hy = q.y + Math.sin(q.a) * -18 * HK * flip; tip += q.a; }
+  const c = Math.cos(p.br), n = Math.sin(p.br), s = Math.sin(tip), up0 = Math.cos(tip);
+  const ax = hx * c - (hy + 44) * n, ay = hx * n + (hy + 44) * c - 44, dir = tip + p.lr * .6;
   const dx = p.lx + Math.sin(dir) * p.ln, dy = p.ly - Math.cos(dir) * p.ln, far = Math.hypot(dx, dy), x = ax + dx, y = ay + dy;
   if (far > 5) {
     const up = Math.min(34, far * .6);
     g.lineCap = 'round';
     for (const [w, col] of [[9.5, '#0d3f16'], [5.5, '#3fa232'], [1.8, '#93d95a']]) {
-      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + s * up + dx * .45, ay - c * up + Math.min(0, dy) * .4, x, y);
+      g.beginPath(); g.moveTo(ax, ay + 3); g.quadraticCurveTo(ax + s * up + dx * .45, ay - up0 * up + Math.min(0, dy) * .4, x, y);
       g.lineWidth = w; g.strokeStyle = col; g.stroke();
     }
   }
-  g.translate(x, y); g.rotate(p.br + p.lr);
+  g.translate(x, y); g.rotate(tip + p.lr);
   g.scale(HK * p.ls * p.qx * min(p.lf), HK * p.ls * p.qy);
   g.drawImage(IMG.leaves, -222, -315, 480, 370);
   g.restore();
+}
+
+/* 殘影：畫好一次存起來，之後只貼圖。畫布輪流用，不會越開越多 */
+const GHOST = { size: 420, k: 1.5, pool: [], n: 0 };
+function drawGhost(g, f) {
+  const { size, k, pool } = GHOST;
+  if (!f.img) {
+    const i = GHOST.n++ % 12, c = pool[i] ||= document.createElement('canvas'), o = c.getContext('2d');
+    c.width = c.height = size * k;
+    o.scale(k, k); o.translate(size / 2, size * .7); drawHero(o, f.e);
+    f.img = c;
+  }
+  g.drawImage(f.img, -size / 2, -size * .7, size, size);
 }
 
 /* ───── 敵人 ───── */

@@ -10,12 +10,12 @@ const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人 */
 const MOVES = {
-  l1: { dur: 20, act: [4, 8], box: [0, 98, 0, 100], dmg: 6, kb: 3, stop: 4, next: 10, push: 2.6, snd: 'swing', arc: [48, 40, 34, -.9, .9] },
-  l2: { dur: 22, act: [5, 9], box: [0, 104, 0, 120], dmg: 6, kb: 3, stop: 4, next: 12, push: 3, snd: 'swing', arc: [22, 48, 62, -1.5, .9] },
-  l3: { dur: 26, act: [6, 13], box: [-80, 108, 0, 105], dmg: 8, kb: 3.4, stop: 5, next: 15, push: 3.2, snd: 'swing', arc: [8, 42, 82, -.7, .8] },
+  l1: { dur: 20, act: [4, 8], box: [0, 98, 0, 100], dmg: 6, kb: 3, stop: 4, next: 10, push: 2.6, snd: 'swing', arc: [6, 48, 96, -.9, .5] },
+  l2: { dur: 22, act: [5, 9], box: [0, 104, 0, 120], dmg: 6, kb: 3, stop: 4, next: 12, push: 3, snd: 'swing', arc: [6, 50, 106, -1.2, .5] },
+  l3: { dur: 26, act: [6, 13], box: [-80, 108, 0, 105], dmg: 8, kb: 3.4, stop: 5, next: 15, push: 3.2, snd: 'swing', arc: [2, 50, 108, -1.9, .5] },
   launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
-  h: { dur: 38, act: [13, 18], box: [0, 118, 0, 125], dmg: 17, launch: [6.5, 7], power: 2, stop: 10, next: 30, push: 4, snd: 'swingBig', arc: [20, 52, 80, -1.6, .9], thud: 16 },
-  finish: { dur: 44, act: [15, 20], box: [-10, 130, 0, 130], dmg: 22, launch: [15, 7], power: 3, bowl: 1, stop: 15, next: 38, push: 6, snd: 'swingBig', arc: [16, 48, 104, -1.2, .8] },
+  h: { dur: 38, act: [13, 18], box: [0, 118, 0, 125], dmg: 17, launch: [6.5, 7], power: 2, stop: 10, next: 30, push: 4, snd: 'swingBig', arc: [8, 52, 120, -1.4, .5], thud: 16 },
+  finish: { dur: 44, act: [15, 20], box: [-10, 130, 0, 130], dmg: 22, launch: [15, 7], power: 3, bowl: 1, stop: 15, next: 38, push: 6, snd: 'swingBig', arc: [8, 58, 146, -1.4, .4] },
   al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
   al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
   al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
@@ -43,6 +43,10 @@ const ZONES = [
 ];
 const STAGE_END = 2900 + VW;
 
+// 練習模式：畫面不捲動，敵人倒了就補。設定在暫停選單
+const PRACTICE_KINDS = [['全部', ['spoon', 'spoon', 'spoon', 'chili', 'chili', 'durian']], ['湯匙兵', ['spoon']], ['辣椒弟', ['chili']], ['榴槤大叔', ['durian']], ['榴槤大王', ['boss']]];
+const Practice = { kind: 0, count: 3, hit: true, ...store.get('practice', {}), save() { store.set('practice', { kind: this.kind, count: this.count, hit: this.hit }); } };
+
 let uid = 1;
 const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], time: 0 };
 
@@ -60,8 +64,21 @@ function startGame(zone = 0, keep = null) {
   G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0;
   G.stat = keep || { time: 0, taken: 0, best: 0, retry: 0, ko: 0 };
   G.hint = zone ? HINTS.length : 0; G.hintT = 0;
-  G.mode = 'play';
+  G.mode = 'play'; G.practice = false;
   Sound.music(zone === 3 ? 'boss' : 'stage');
+}
+
+function startPractice() {
+  startGame();
+  G.practice = G.locked = true; G.hero.x = VW / 2; G.hint = HINTS.length; G.waveWait = 20;
+}
+function stepPractice() {
+  const live = G.foes.filter(f => f.hp > 0), kinds = PRACTICE_KINDS[Practice.kind][1], max = kinds[0] === 'boss' ? 1 : Practice.count;
+  if (live.length >= max) { G.waveWait = Math.max(G.waveWait, 25); return; }
+  if (--G.waveWait > 0) return;
+  G.waveWait = 25;
+  const crowd = l => live.filter(f => f.lane === l).length, lane = [0, 1, 2].sort((a, b) => crowd(a) - crowd(b) || Math.random() - .5)[0];
+  spawn(pick(kinds), lane, Math.random() < .5 ? -1 : 1);
 }
 
 const HINTS = [
@@ -113,6 +130,7 @@ function stepFx(frozen) {
 }
 
 function stepStage() {
+  if (G.practice) { stepPractice(); return; }
   const h = G.hero, z = ZONES[G.zone];
   const want = clamp(h.x - VW * .42 + h.face * 40, G.camMin, z ? z.x : STAGE_END - VW);
   if (!G.locked) {
@@ -223,7 +241,7 @@ function stepHero(h) {
   if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
   h.squash *= .8;
   const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
-  h.mp = Math.min(100, h.mp + .035);
+  h.mp = Math.min(100, h.mp + (G.practice ? .35 : .035));
   const canAct = h.state === 'free' || h.state === 'guard';
 
   if (canAct && h.laneReq && ground && !(h.hop && h.hop.t < h.hop.dur - 3)) {
@@ -273,7 +291,7 @@ function stepHero(h) {
   } else if (h.state === 'atk') stepAttack(h, dir);
   else if (h.state === 'hurt') { h.vx *= .85; if (h.t > 20) setState(h, 'free'); }
   else if (h.state === 'air') { h.inv = Math.max(h.inv, 2); }
-  else if (h.state === 'down') { h.vx *= .8; h.inv = Math.max(h.inv, 2); if (h.hp <= 0) { setState(h, 'dead'); G.mode = 'lose'; G.endT = 0; Sound.music(null); Sound.play('lose'); } else if (h.t > 26) setState(h, 'getup'); }
+  else if (h.state === 'down') { h.vx *= .8; h.inv = Math.max(h.inv, 2); if (h.hp <= 0 && G.practice) h.hp = h.hpMax; if (h.hp <= 0) { setState(h, 'dead'); G.mode = 'lose'; G.endT = 0; Sound.music(null); Sound.play('lose'); } else if (h.t > 26) setState(h, 'getup'); }
   else if (h.state === 'getup') { if (h.t > 18) { setState(h, 'free'); h.inv = 70; } }
   else if (h.state === 'dead') h.vx *= .8;
 
@@ -307,6 +325,8 @@ function stepAttack(h, dir) {
 
   if (t === m.act[0] && m.arc) { Sound.play(m.snd); fx('arc', { follow: h, x: 0, y: 0, z: h.z, face: h.face, arc: m.arc, rev: m.rev, life: 11, big: m.stop > 7 }); }
   if (m.thud && t === m.thud) { shake(6); fx('ring', { x: h.x + h.face * 70, y: 2, z: h.z, r: 60, life: 16, flat: 1, color: '#ffd98a' }); Sound.play('land'); }
+  if (m.arc && (t === m.act[0] - 1 || t === m.act[0] + 1)) fx('ghost', { x: h.x, y: h.y, z: h.z, life: 8, flat: 1, e: { ...h } });      // 甩出去的殘影
+  if (m.arc && h.y <= 0 && t === m.act[0]) fx('puff', { x: h.x - h.face * 26, y: 4, z: h.z, r: 11, life: 14, vx: -h.face });
   if (t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
     for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, m.box, f)) if (strike(f, m, h.face, h.x)) h.hits.set(f.id, t);
@@ -423,7 +443,7 @@ function stepFoe(f) {
         if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
         if (!same && f.laneCool <= 0 && dist < 900) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
         const crowd = G.foes.filter(o => o !== f && busy(o)).length;
-        if (f.cool <= 0 && !f.hop && crowd < 2 && f.x > L && f.x < R) tryAttack(f, dist, same);
+        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < 2 && f.x > L && f.x < R) tryAttack(f, dist, same);
         for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
       }
       if (f.state === 'move') f.vx = lerp(f.vx, v, .15);
