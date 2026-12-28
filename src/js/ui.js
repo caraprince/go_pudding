@@ -15,7 +15,6 @@ function drawWorld(g) {
   g.fillStyle = 'rgba(12,4,22,.42)';
   for (const e of all) { const k = clamp(1 - ((e.y || 0) + (e.hopY || 0) * 1.6) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
   for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 150, 24, 0, 0, 7); g.stroke(); }
-  if (G.storm) drawStormGround(g, G.storm, cam);
   for (const f of G.fx) if (f.flat) drawFx(g, f, cam);
   if (h.hop || HINTS[G.hint]?.need === 'lane') { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
   if (G.storm) for (const d of [-1, 1]) all.push({ z: G.storm.z + d * .3, paint: () => at({ x: G.storm.x, z: G.storm.z }, () => drawStorm(g, G.storm, d)) });
@@ -67,30 +66,28 @@ function drawThing(g, s) {
     g.beginPath(); g.moveTo(-14, -26); g.quadraticCurveTo(0, -32, 14, -26); g.lineTo(16, -15); g.quadraticCurveTo(10, -10, 6, -16); g.quadraticCurveTo(0, -8, -6, -16); g.quadraticCurveTo(-11, -10, -16, -15); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.stroke();
   } else { g.translate(0, -16); leafShape(g, 20); }
 }
-// 香菜龍捲風。side -1 是主角後面那半圈，1 是前面那半圈
-function drawStormGround(g, s, cam) {
-  const u = easeOut(Math.min(1, s.t / 12)), a = Math.min(1, (s.life - s.t) / 14);
-  g.save(); g.beginPath(); g.rect(-20, GROUND, VW + 40, VH - GROUND + 40); g.clip(); g.globalAlpha = a;
-  g.beginPath(); g.ellipse(s.x - cam, groundY(s.z), STORM.r * u, STORM.r * STORM.deep * u, 0, 0, 7); g.fillStyle = 'rgba(150,220,90,.13)'; g.fill();
-  g.lineWidth = 7; g.strokeStyle = 'rgba(190,240,130,.75)'; g.setLineDash([90, 46]); g.lineDashOffset = -s.t * 16; g.stroke(); g.restore();
-}
+// 香菜風暴：下寬上窄，從地面大範圍往上集中。side -1 是主角後面那半圈，1 是前面那半圈
 function drawStorm(g, s, side) {
-  const N = 21, up = Math.min(1, s.t / 14), T = s.t;
+  const N = 21, up = easeOut(Math.min(1, s.t / 18)), T = s.t;
   g.save(); g.globalAlpha = Math.min(1, s.t / 6, (s.life - s.t) / 14);
-  const at = i => ({ x: Math.sin(T * .13 + i * .42) * (6 + i * 1.6), y: -i * 48 * up, r: (56 + i * 13) * (.5 + .5 * up) });
+  const at = i => { const v = 1 - i / N, r = 46 + 390 * v ** 2.4; return { x: Math.sin(T * .13 + i * .42) * i * 1.8, y: -i * 48 * up, r, deep: r * (.2 + .3 * v ** 3) }; };
   if (side < 0) {                                // 半透明的風柱
-    g.beginPath(); for (let i = 0; i < N; i++) { const p = at(i); g.lineTo(p.x - p.r, p.y); } for (let i = N - 1; i >= 0; i--) { const p = at(i); g.lineTo(p.x + p.r, p.y); } g.closePath();
-    g.fillStyle = 'rgba(120,190,70,.26)'; g.fill();
+    const o = at(0); g.beginPath(); g.ellipse(o.x, o.y, o.r, o.deep, 0, 0, Math.PI);
+    for (let i = 0; i < N; i++) { const p = at(i); g.lineTo(p.x - p.r, p.y); } for (let i = N - 1; i >= 0; i--) { const p = at(i); g.lineTo(p.x + p.r, p.y); } g.closePath();
+    const c = g.createLinearGradient(0, o.deep, 0, -N * 48 * up); c.addColorStop(0, 'rgba(120,190,70,0)'); c.addColorStop(.12, 'rgba(120,190,70,.03)'); c.addColorStop(.45, 'rgba(120,190,70,.28)'); c.addColorStop(1, 'rgba(120,190,70,.34)'); g.fillStyle = c; g.fill();
   }
   g.lineCap = 'round';
   for (let i = 0; i < N; i++) {
-    const p = at(i), a0 = side < 0 ? Math.PI : 0, spin = (T * .3 + i * 1.3) % Math.PI;
-    g.lineWidth = 9 + i * .5; g.strokeStyle = i % 2 ? 'rgba(232,255,190,.42)' : 'rgba(95,175,60,.5)';
-    g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .24, 0, a0 + Math.max(0, spin - 1.3), a0 + Math.min(Math.PI, spin + .9)); g.stroke();
-    for (let k = 0; k < 3; k++) {
-      const a = T * .3 + i * 1.3 + k * 2.094, d = Math.sin(a);
+    const p = at(i), turn = T * (.16 + .16 * i / N) + i * 1.3, n = Math.round(3 + p.r / 62);
+    g.lineWidth = 8 + p.r * .016; g.strokeStyle = i % 2 ? 'rgba(232,255,190,.4)' : 'rgba(95,175,60,.5)';
+    if (i) for (const o of [0, Math.PI]) {              // 兩道風痕，只畫這半圈看得到的部分
+      const m = (turn + o) % (Math.PI * 2), lo = side < 0 ? Math.PI : 0;
+      for (const w of [0, Math.PI * 2]) { const b0 = Math.max(lo, m - 1.2 + w), b1 = Math.min(lo + Math.PI, m + w); if (b1 > b0) { g.beginPath(); g.ellipse(p.x, p.y, p.r, p.deep, 0, b0, b1); g.stroke(); } }
+    }
+    for (let k = 0; k < n; k++) {
+      const a = turn + k * Math.PI * 2 / n, d = Math.sin(a), out = 1 + Math.sin(k * 5 + i) * .07;
       if (d * side < 0) continue;
-      g.save(); g.translate(p.x + Math.cos(a) * p.r, p.y + d * p.r * .24); g.rotate(a * 1.4 + i); leafShape(g, (15 + i * .8) * (1 + d * .2)); g.restore();
+      g.save(); g.translate(p.x + Math.cos(a) * p.r * out, p.y + d * p.deep * out); g.rotate(a * 1.4 + i + k); leafShape(g, (16 + p.r * .03) * (1 + d * .25)); g.restore();
     }
   }
   g.restore();
@@ -291,7 +288,7 @@ const Menu = {
   help(g) {
     const L = a => Input.label(a), touch = Input.last === 'touch';
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
-    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `前 後 下 上 ${L('light')}（綠色能量全滿）`], ['香菜龍捲砲', `前 下 後 前 ${L('light')}（綠色能量兩格）`]];
+    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['香菜風暴', `前 後 下 上 ${L('light')}（綠色能量全滿）`], ['香菜龍捲砲', `前 下 後 前 ${L('light')}（綠色能量兩格）`]];
     const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic');
     const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['蜻蜓點水', `空中按住 ${Input.last === 'touch' ? '搖桿往下' : '↓'} 和 ${l}`], ['飛踢', `跑動中 ${l}`], ['布丁滾滾', `跑動中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 120 + i * 35.5; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 16, w, 33, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };

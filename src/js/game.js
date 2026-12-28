@@ -33,7 +33,7 @@ const MOVES = {
 // 方向指令：依序推完方向再按輕攻擊。F 前、B 後、D 下、U 上，第一個方向就是「前」
 const COMMANDS = [['ult', 'FBDU'], ['twister', 'FDBF']];
 const COMMAND = { gap: 30, last: 22, extra: 2 };          // 每個方向之間、最後一個方向到輕攻擊最多幾格；中間可以多滑到幾個方向
-// 焦糖大爆發的龍捲風：r 地面圓圈的半徑（deep 是透視壓扁的比例），rise 捲上天花幾格
+// 香菜風暴：r 地面範圍的半徑（deep 是透視壓扁的比例），rise 捲上天花幾格
 const STORM = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 5, fall: 38 };
 
 const FOES = {
@@ -417,7 +417,7 @@ function stepAttack(h, dir) {
   if (h.move === 'ult' && t === 24) {
     h.y = 0; G.flash = 5; shake(12); Sound.play('slam'); Sound.play('wind');
     G.storm = { x: h.x, z: h.z, t: 0, life: STORM.life };
-    fx('word', { s: '焦糖大爆發！', x: h.x, y: 215, z: h.z, vy: .4, life: 50, color: '#ffd23e', size: 44 });
+    fx('word', { s: '香菜風暴！', x: h.x, y: 215, z: h.z, vy: .4, life: 50, color: '#d8f56a', size: 44 });
   }
   // 接下一招
   const b = h.buf?.a;
@@ -596,13 +596,13 @@ function runAttack(f, dx, L, R) {
 /* ───── 香菜龍捲風 ───── */
 function stepStorm(s) {
   if (++s.t > s.life) { G.storm = null; return; }
-  for (let l = 0; l < 2; l++) { const a = rand(0, 6.28), r = rand(60, 220); fx('dot', { x: s.x + Math.cos(a) * r, y: rand(0, 60), z: clamp(s.z + Math.sin(a) * .3, 0, 2), r: rand(3, 6), color: pick(['#6fcf4a', '#a5e67a', '#3f9a2c']), leaf: 1, life: 26, vx: -Math.sin(a) * 6, vy: rand(6, 13) }); }
+  for (let l = 0; l < 2; l++) { const a = rand(0, 6.28), r = rand(120, 430); fx('dot', { x: s.x + Math.cos(a) * r, y: rand(0, 40), z: clamp(s.z + Math.sin(a) * r / 430, 0, 2), r: rand(3, 6), color: pick(['#6fcf4a', '#a5e67a', '#3f9a2c']), leaf: 1, life: 26, vx: -Math.sin(a) * 7 - Math.cos(a) * r * .02, vy: rand(4, 11) }); }
   if (s.t % 12 === 1) { shake(5); Input.rumble(120, .7); }
   for (const o of G.shots) if (o.foe) o.life = 0;
   if (s.t < 40) for (const f of G.foes) if (!f.sky && !['dead', 'swirl'].includes(f.state) && f.hp > 0 && !(f.state === 'enter' && f.t < 0) && inStorm(s, f)) {
     if (f.hop) { f.y += f.hopY; f.hop = null; f.hopY = 0; }
     const dx = f.x - s.x;
-    Object.assign(f, { swirl: { x: s.x, z: s.z, r: Math.abs(dx), a: dx < 0 ? Math.PI : 0, x0: f.x, y0: f.y, z0: f.z, out: STORM.rise + Math.floor(rand(0, 22)) }, vx: 0, vy: 0, atk: null, windup: 0 });
+    Object.assign(f, { swirl: { x: s.x, z: s.z, r: Math.abs(dx), a: Math.atan2((f.z - s.z) * 300, dx), x0: f.x, y0: f.y, z0: f.z, out: STORM.rise + Math.floor(rand(0, 22)) }, vx: 0, vy: 0, atk: null, windup: 0 });
     setState(f, 'swirl');
   }
 }
@@ -611,8 +611,8 @@ const inStorm = (s, f) => Math.hypot(f.x - s.x, (groundY(f.z) - groundY(s.z)) / 
 function stepSwirl(f, L, R) {
   const w = f.swirl, u = Math.min(1, f.t / STORM.rise), k = Math.min(1, f.t / 16);
   w.a += .14 + .12 * u;
-  const r = lerp(w.r, 80 + 170 * u, k);
-  f.x = w.x + Math.cos(w.a) * r; f.z = clamp(lerp(w.z0, w.z + Math.sin(w.a) * .22, k), 0, 2); f.y = w.y0 + u * u * 900;
+  const r = lerp(w.r, lerp(400, 50, Math.sqrt(u)), k);      // 先在外圈繞，越往上越集中
+  f.x = w.x + Math.cos(w.a) * r; f.z = clamp(lerp(w.z0, w.z + Math.sin(w.a) * lerp(.9, .1, Math.sqrt(u)), k), 0, 2); f.y = w.y0 + u * u * 900;
   if (f.t % STORM.tick === 7 && f.t < STORM.rise) {
     f.hp = Math.max(1, f.hp - STORM.dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');
     fx('num', { s: STORM.dmg, x: f.x, y: f.y + f.h + 6, z: f.z, vy: 2.4, g: .09, life: 30 });
