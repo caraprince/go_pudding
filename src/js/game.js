@@ -33,8 +33,9 @@ const MOVES = {
 // 方向指令：依序推完方向再按輕攻擊。F 前、B 後、D 下、U 上，第一個方向就是「前」
 const COMMANDS = [['ult', 'FBDU'], ['twister', 'FDBF']];
 const COMMAND = { gap: 30, last: 22, extra: 2 };          // 每個方向之間、最後一個方向到輕攻擊最多幾格；中間可以多滑到幾個方向
-// 香菜風暴：r 地面範圍的半徑（deep 是透視壓扁的比例），rise 捲上天花幾格
-const STORM = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 5, fall: 38 };
+// 香菜風暴：r 地面範圍的半徑（deep 是透視壓扁的比例），lanes 前後打到幾條線遠，rise 捲上天花幾格
+const STORM = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 5, fall: 38, lanes: 1 };
+const stormR = y => 40 + 400 * Math.exp(-Math.max(0, y) / 170);      // 龍捲風在高度 y 的半徑：貼地最寬，往上照指數曲線收窄
 
 const FOES = {
   spoon: { name: '湯匙兵', hp: 42, w: 46, h: 104, spd: 2.1, range: 78, wind: 26, act: [3, 8], rec: 30, dmg: 9, box: [0, 88, 0, 110], cool: [50, 120] },
@@ -599,19 +600,20 @@ function stepStorm(s) {
   for (let l = 0; l < 2; l++) { const a = rand(0, 6.28), r = rand(120, 430); fx('dot', { x: s.x + Math.cos(a) * r, y: rand(0, 40), z: clamp(s.z + Math.sin(a) * r / 430, 0, 2), r: rand(3, 6), color: pick(['#6fcf4a', '#a5e67a', '#3f9a2c']), leaf: 1, life: 26, vx: -Math.sin(a) * 7 - Math.cos(a) * r * .02, vy: rand(4, 11) }); }
   if (s.t % 12 === 1) { shake(5); Input.rumble(120, .7); }
   for (const o of G.shots) if (o.foe) o.life = 0;
-  if (s.t < 40) for (const f of G.foes) if (!f.sky && !['dead', 'swirl'].includes(f.state) && f.hp > 0 && !(f.state === 'enter' && f.t < 0) && inStorm(s, f)) {
+  if (s.t === 1) s.skip = new Set(G.foes.filter(f => Math.abs(f.lane - s.z) > STORM.lanes || Math.abs(f.z - s.z) > STORM.lanes + .4).map(f => f.id));      // 施放時隔一條線的敵人，中途跳過來也不算
+  if (s.t < 40) for (const f of G.foes) if (!f.sky && !s.skip.has(f.id) && !['dead', 'swirl'].includes(f.state) && f.hp > 0 && !(f.state === 'enter' && f.t < 0) && inStorm(s, f)) {
     if (f.hop) { f.y += f.hopY; f.hop = null; f.hopY = 0; }
     const dx = f.x - s.x;
     Object.assign(f, { swirl: { x: s.x, z: s.z, r: Math.abs(dx), a: Math.atan2((f.z - s.z) * 300, dx), x0: f.x, y0: f.y, z0: f.z, out: STORM.rise + Math.floor(rand(0, 22)) }, vx: 0, vy: 0, atk: null, windup: 0 });
     setState(f, 'swirl');
   }
 }
-// 地面上的圓形範圍，用畫面上的距離算，所以三條戰線都包含在內
-const inStorm = (s, f) => Math.hypot(f.x - s.x, (groundY(f.z) - groundY(s.z)) / STORM.deep) < STORM.r;
+// 只打得到自己這條線和相鄰的線，左右距離照地面上的圓形算
+const inStorm = (s, f) => Math.abs(f.z - s.z) < STORM.lanes + .4 && Math.hypot(f.x - s.x, (groundY(f.z) - groundY(s.z)) / STORM.deep) < STORM.r;
 function stepSwirl(f, L, R) {
   const w = f.swirl, u = Math.min(1, f.t / STORM.rise), k = Math.min(1, f.t / 16);
   w.a += .14 + .12 * u;
-  const r = lerp(w.r, lerp(400, 50, Math.sqrt(u)), k);      // 先在外圈繞，越往上越集中
+  const r = lerp(w.r, stormR(w.y0 + u * u * 900) * .92, k);      // 沿著龍捲風的邊緣繞，越往上越集中
   f.x = w.x + Math.cos(w.a) * r; f.z = clamp(lerp(w.z0, w.z + Math.sin(w.a) * lerp(.9, .1, Math.sqrt(u)), k), 0, 2); f.y = w.y0 + u * u * 900;
   if (f.t % STORM.tick === 7 && f.t < STORM.rise) {
     f.hp = Math.max(1, f.hp - STORM.dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');

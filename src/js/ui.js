@@ -68,13 +68,14 @@ function drawThing(g, s) {
 }
 // 香菜風暴：下寬上窄，從地面大範圍往上集中。side -1 是主角後面那半圈，1 是前面那半圈
 function drawStorm(g, s, side) {
-  const N = 21, up = easeOut(Math.min(1, s.t / 18)), T = s.t;
+  const N = 24, up = easeOut(Math.min(1, s.t / 18)), T = s.t, top = 1000 * up, sway = y => Math.sin(T * .13 + y * .009) * y * .035;
   g.save(); g.globalAlpha = Math.min(1, s.t / 6, (s.life - s.t) / 14);
-  const at = i => { const v = 1 - i / N, r = 46 + 390 * v ** 2.4; return { x: Math.sin(T * .13 + i * .42) * i * 1.8, y: -i * 48 * up, r, deep: r * (.2 + .3 * v ** 3) }; };
-  if (side < 0) {                                // 半透明的風柱
-    const o = at(0); g.beginPath(); g.ellipse(o.x, o.y, o.r, o.deep, 0, 0, Math.PI);
-    for (let i = 0; i < N; i++) { const p = at(i); g.lineTo(p.x - p.r, p.y); } for (let i = N - 1; i >= 0; i--) { const p = at(i); g.lineTo(p.x + p.r, p.y); } g.closePath();
-    const c = g.createLinearGradient(0, o.deep, 0, -N * 48 * up); c.addColorStop(0, 'rgba(120,190,70,0)'); c.addColorStop(.12, 'rgba(120,190,70,.03)'); c.addColorStop(.45, 'rgba(120,190,70,.28)'); c.addColorStop(1, 'rgba(120,190,70,.34)'); g.fillStyle = c; g.fill();
+  const at = i => { const y = top * (i / N) ** 1.45, r = stormR(y); return { x: sway(y), y: -y, r, deep: r * (.2 + .3 * (r / 440)) }; };      // 靠近地面的地方轉彎大，圈數排密一點
+  if (side < 0) {                                // 半透明的風柱，邊緣就是指數曲線
+    const edge = d => { for (let j = 0; j <= 60; j++) { const y = top * ((d < 0 ? j : 60 - j) / 60) ** 1.6; g.lineTo(sway(y) + d * stormR(y), -y); } };
+    const tint = (a0, a1) => { const c = g.createLinearGradient(0, 0, 0, -Math.max(1, top)); c.addColorStop(0, `rgba(150,215,90,${a0})`); c.addColorStop(.1, `rgba(140,205,80,${a1})`); c.addColorStop(1, `rgba(120,190,70,${a1})`); return c; };
+    g.beginPath(); edge(-1); edge(1); g.closePath(); g.fillStyle = tint(0, .32); g.fill();
+    g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = tint(0, .55); for (const d of [-1, 1]) { g.beginPath(); edge(d); g.stroke(); }
   }
   g.lineCap = 'round';
   for (let i = 0; i < N; i++) {
@@ -85,7 +86,7 @@ function drawStorm(g, s, side) {
       for (const w of [0, Math.PI * 2]) { const b0 = Math.max(lo, m - 1.2 + w), b1 = Math.min(lo + Math.PI, m + w); if (b1 > b0) { g.beginPath(); g.ellipse(p.x, p.y, p.r, p.deep, 0, b0, b1); g.stroke(); } }
     }
     for (let k = 0; k < n; k++) {
-      const a = turn + k * Math.PI * 2 / n, d = Math.sin(a), out = 1 + Math.sin(k * 5 + i) * .07;
+      const a = turn + k * Math.PI * 2 / n, d = Math.sin(a), out = 1 + Math.sin(k * 5 + i) * .03;
       if (d * side < 0) continue;
       g.save(); g.translate(p.x + Math.cos(a) * p.r * out, p.y + d * p.deep * out); g.rotate(a * 1.4 + i + k); leafShape(g, (16 + p.r * .03) * (1 + d * .25)); g.restore();
     }
