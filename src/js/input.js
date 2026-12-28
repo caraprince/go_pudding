@@ -44,7 +44,8 @@ const Input = {
     canvas.addEventListener('pointerdown', e => {
       e.preventDefault(); window.focus(); Sound.unlock();
       const p = toGame(e);
-      this.clicks.push(p);
+      this.menuDown = !!Menu.top || FullButton.hit(p);
+      if (this.menuDown) { if (e.pointerType !== 'mouse') this.last = 'touch'; return; }
       if (e.pointerType !== 'mouse') {
         this.last = 'touch';
         try { canvas.setPointerCapture(e.pointerId); } catch { /* 手指已離開 */ }
@@ -58,7 +59,13 @@ const Input = {
       if (q) Object.assign(q, toGame(e)); else if (e.pointerType === 'mouse') this.hover = toGame(e);
     });
     const up = e => this.pointers.delete(e.pointerId);
-    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointerup', e => {
+      up(e); Sound.unlock();                     // 觸控要等手指放開，瀏覽器才准許開聲音和全螢幕
+      if (!this.menuDown) return;
+      this.menuDown = false;
+      const p = toGame(e);
+      if (FullButton.hit(p)) goFull(); else this.clicks.push(p);
+    });
     canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('contextmenu', e => e.preventDefault());
   },

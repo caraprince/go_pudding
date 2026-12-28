@@ -5,5 +5,5 @@ The source code is licensed under the Apache License, Version 2.0.
 
 The character "香菜布丁" is NOT covered by that license. All rights reserved.
 This includes the character design, every image in src/art/ and its
-subfolders, and the copies of those images embedded in index.html.
+subfolders and in icons/, and the copies of those images embedded in index.html.
 See src/art/LICENSE.txt.

@@ -20,6 +20,12 @@
 
 所有近身招式都用頭頂的香菜攻擊。招式表在遊戲的「操作說明」，按鍵可以在「按鍵設定」更改。
 
+## 手機全螢幕
+
+- **Android**：點標題畫面右上角的全螢幕按鈕，畫面會自動轉橫。
+- **iPhone、iPad**：瀏覽器的限制讓遊戲不能直接全螢幕。用瀏覽器的「分享」→「加入主畫面」，再從主畫面開啟。遊戲裡按全螢幕按鈕也會顯示步驟。
+- **嵌在部落格裡**：iPhone、iPad 按全螢幕按鈕會另開完整頁面。
+
 ## 修改
 
 原始檔在 `src/`，不要直接改 `index.html`。改好後執行（只需要 Python）：
@@ -39,6 +45,7 @@ python src/build.py
 | `src/art/香菜布丁.png` | 主角原圖 |
 | `src/art/香菜布丁-遊戲版.png` | 沒有牌子和手的去背圖，給其他用途使用，遊戲不會讀取 |
 | `src/art/make_sprites.py` | 把原圖拆成身體和香菜兩層，並去掉牌子和手。換圖時才要重跑，需要 Pillow 和 numpy |
+| `manifest.webmanifest`、`icons/` | 加到手機主畫面時的名稱和圖示 |
 | `src/blogger-embed.html` | 嵌進 Blogger 的程式碼，放上 GitHub Pages 後才能用 |
 
 ## 授權
@@ -46,6 +53,6 @@ python src/build.py
 Copyright 2026 caraprince
 
 - **程式碼**採 [Apache License 2.0](LICENSE) 授權，著作權聲明見 [NOTICE](NOTICE)。
-- **香菜布丁角色圖保留所有權利**，不在 Apache 2.0 的範圍內。包括角色造型、`src/art/` 和子資料夾裡的所有圖片，以及內嵌在 `index.html` 的同一批圖。未經許可不得重製、修改、散布或商用，詳見 [src/art/LICENSE.txt](src/art/LICENSE.txt)。要用這份程式碼做自己的版本，請換成自己的角色圖。
+- **香菜布丁角色圖保留所有權利**，不在 Apache 2.0 的範圍內。包括角色造型、`src/art/` 和子資料夾、`icons/` 裡的所有圖片，以及內嵌在 `index.html` 的同一批圖。未經許可不得重製、修改、散布或商用，詳見 [src/art/LICENSE.txt](src/art/LICENSE.txt)。要用這份程式碼做自己的版本，請換成自己的角色圖。
 
 沒有使用第三方程式庫或音檔。

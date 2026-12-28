@@ -100,7 +100,7 @@ function drawHud(g) {
 
   if (G.boss && G.boss.hp > 0 && G.boss.t > 0) {
     const b = clamp(G.boss.hp / G.boss.hpMax, 0, 1); HUD.boss = b > HUD.boss ? b : Math.max(b, HUD.boss - .004);
-    text(g, '榴槤大王', 884, 21, 16, '#ffe08a', { align: 'right', line: 4 }); bar(g, 484, 34, 400, 16, b, '#d6e25a', '#7d9a22', HUD.boss);
+    text(g, '榴槤大王', 840, 21, 16, '#ffe08a', { align: 'right', line: 4 }); bar(g, 470, 34, 370, 16, b, '#d6e25a', '#7d9a22', HUD.boss);
   }
   if (G.combo > 1) {
     if (G.combo !== HUD.lastCombo) HUD.pop = 1;
@@ -120,6 +120,7 @@ function drawHud(g) {
 }
 function drawTouch(g) {
   if (Input.last !== 'touch') return;
+  FullButton.draw(g);
   const q = [...Input.pointers.values()].find(p => p.stick), bx = q ? q.x0 : 118, by = q ? q.y0 : 430;
   g.save(); g.globalAlpha = q ? .6 : .35; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = 'rgba(20,10,30,.45)'; g.beginPath(); g.arc(bx, by, 56, 0, 7); g.fill(); g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.arc(q ? q.x : bx, q ? q.y : by, 24, 0, 7); g.fill(); g.restore();
@@ -142,14 +143,14 @@ const Menu = {
     const common = [
       { t: '操作說明', go: () => this.open('help') }, { t: '按鍵設定', go: () => this.open('keys') }, vol('music', '音樂'), vol('sfx', '音效'),
       { t: '手把震動', v: Opt.rumble ? '開' : '關', go() { Opt.rumble = !Opt.rumble; Sound.volume(); }, side() { this.go(); } },
-      ...(document.fullscreenEnabled ? [{ t: document.fullscreenElement ? '離開全螢幕' : '全螢幕', go: toggleFull }] : [])
+      ...(Device.installed ? [] : [{ t: document.fullscreenElement ? '離開全螢幕' : '全螢幕', go: goFull }])
     ];
     if (m.name === 'title') return [{ t: '開始遊戲', go: () => { this.reset(); startGame(); } }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }];
     if (m.name === 'options') return [...common, { t: '返回', go: () => this.close() }];
     if (m.name === 'pause') return [{ t: '繼續', go: () => this.close() }, ...common, { t: '重新開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'lose') return [{ t: '從這一區再挑戰', go: () => { this.reset(); const s = G.stat; s.retry++; startGame(G.zone, s); } }, { t: '從頭開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'win') return [{ t: '再玩一次', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
-    if (m.name === 'help') return [{ t: '返回', go: () => this.close() }];
+    if (m.name === 'help' || m.name === 'ios') return [{ t: '返回', go: () => this.close() }];
     if (m.name === 'keys') return [...ACTIONS.map(([a, t]) => ({ t, a })), { t: '恢復預設', go: () => Input.resetBinds() }, { t: '返回', go: () => this.close() }];
     return [];
   },
@@ -184,7 +185,9 @@ const Menu = {
       if (it.v) text(g, it.v, x + w - 24, y + h / 2 + 1, size * .85, on ? INK : '#ffcf5a', { align: 'right' });
       this.hot.push({ x, y, w, h, i });
     };
+    if (m.name === 'title') FullButton.draw(g);
     if (m.name === 'keys') this.keys(g, m, items);
+    else if (m.name === 'ios') { this.ios(g); row(items[0], 0, W / 2 - 90, 462, 180, 42, 20); }
     else if (m.name === 'help') { this.help(g); row(items[0], 0, W / 2 - 90, 480, 180, 40, 20); }
     else {
       let y = 0, w = 320, rh = 44, x = W / 2 - w / 2;
@@ -221,6 +224,16 @@ const Menu = {
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 122 + i * 38; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 17, w, 35, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };
     col(left, 52, 416, '#a5e67a', '基本'); col(right, 504, 428, '#ff9a6a', '招式');
   },
+  ios(g) {
+    text(g, '在 iPhone、iPad 上全螢幕玩', W / 2, 62, 34, '#ffcf5a', { line: 8 });
+    text(g, '這裡的瀏覽器不能讓遊戲直接全螢幕，加到主畫面就可以', W / 2, 114, 19, '#e8d6e6', { weight: 700 });
+    ['點瀏覽器的「分享」按鈕，找不到就先點「⋯」', '往下找，選「加入主畫面」', '網頁 App 的選項保持開啟，點「加入」', '從主畫面點圖示開啟，再把手機轉橫'].forEach((s, i) => {
+      const y = 176 + i * 66;
+      g.fillStyle = 'rgba(255,255,255,.08)'; rr(g, 170, y - 26, 620, 54, 14); g.fill();
+      g.fillStyle = '#ffcf5a'; g.beginPath(); g.arc(206, y + 1, 18, 0, 7); g.fill(); text(g, i + 1, 206, y + 2, 21, INK);
+      text(g, s, 242, y + 2, 21, '#fff3d6', { align: 'left', weight: 700 });
+    });
+  },
   keys(g, m, items) {
     text(g, '按鍵設定', W / 2, 38, 32, '#ffcf5a', { line: 8 });
     const x = 180, w = 600, rh = 34; text(g, '鍵盤', x + 330, 76, 17, '#a5e67a'); text(g, '手把', x + 500, 76, 17, '#8ad4ff');
@@ -244,4 +257,33 @@ const Menu = {
   }
 };
 function toTitle() { startGame(); G.mode = 'title'; Menu.reset('title'); Sound.music('title'); }
-function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); }
+/* ───── 全螢幕 ───── */
+const Device = {
+  // iPhone 沒有全螢幕 API；iPad 有，但往下滑就會離開，和換線的手勢衝突，所以都改成加到主畫面
+  ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  installed: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
+  framed: window.top !== window
+};
+function goFull() {
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (Device.framed && (Device.ios || !document.fullscreenEnabled)) { window.open(location.href, '_blank'); return; }   // 嵌在部落格裡：另開完整頁面
+  if (Device.ios || !document.fullscreenEnabled) { if (Device.ios) { pause(); if (Menu.top?.name !== 'ios') Menu.open('ios'); } return; }
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+}
+const FullButton = {
+  get shown() { return !Device.installed && (Device.ios || Device.framed || document.fullscreenEnabled) && (Menu.top ? Menu.top.name === 'title' : Input.last === 'touch' && G.mode === 'play'); },
+  get x() { return Menu.top ? 912 : 876; },
+  get y() { return Menu.top ? 44 : 34; },
+  get r() { return Menu.top ? 28 : 20; },
+  hit(p) { return this.shown && Math.hypot(p.x - this.x, p.y - this.y) < this.r + 8; },
+  draw(g) {
+    if (!this.shown) return;
+    const { x, y, r } = this, a = r * .5, b = r * .18, k = document.fullscreenElement ? -1 : 1;
+    g.save(); g.globalAlpha *= .9; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = 'rgba(20,10,30,.7)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffcf5a'; g.stroke();
+    g.lineCap = g.lineJoin = 'round'; g.beginPath();
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const c = k > 0 ? a : b, d = k > 0 ? b : a; g.moveTo(x + i * d, y + j * c); g.lineTo(x + i * c, y + j * c); g.lineTo(x + i * c, y + j * d); }
+    g.stroke();
+    if (Menu.top) text(g, document.fullscreenElement ? '離開全螢幕' : '全螢幕', x - r - 10, y + 1, 17, '#ffcf5a', { align: 'right', line: 4 });
+    g.restore();
+  }
+};
