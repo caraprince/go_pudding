@@ -1,4 +1,9 @@
 go_pudding
 Copyright 2026 caraprince
 
-This product is licensed under the Apache License, Version 2.0.
+The source code is licensed under the Apache License, Version 2.0.
+
+The character "香菜布丁" is NOT covered by that license. All rights reserved.
+This includes the character design, src/art/香菜布丁.png, everything in
+src/art/sprites/, and the copies of those images embedded in index.html.
+See src/art/LICENSE.txt.

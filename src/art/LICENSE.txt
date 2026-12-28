@@ -1,0 +1,20 @@
+香菜布丁角色圖
+Copyright 2026 caraprince. All rights reserved. 保留所有權利。
+
+適用範圍：
+- 「香菜布丁」的角色造型
+- src/art/香菜布丁.png
+- src/art/sprites/ 裡的所有圖片
+- 內嵌在 index.html 的同一批圖片
+
+以上內容不在本專案 Apache License 2.0 的授權範圍內。未經著作權人書面許可，
+不得重製、修改、散布、公開傳輸或作商業使用。
+
+同一資料夾的 make_sprites.py 是程式碼，仍採 Apache License 2.0。
+
+----
+
+The "香菜布丁" character artwork listed above is not licensed under the
+Apache License 2.0. No permission is granted to copy, modify, distribute or
+use it commercially without written permission from the copyright holder.
+make_sprites.py in this folder is code and remains under Apache-2.0.

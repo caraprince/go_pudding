@@ -44,4 +44,7 @@ python src/build.py
 
 Copyright 2026 caraprince
 
-本專案的程式碼、文字和圖形（包含香菜布丁角色圖）採 [Apache License 2.0](LICENSE) 授權，著作權聲明見 [NOTICE](NOTICE)。沒有使用第三方程式庫或音檔。
+- **程式碼**採 [Apache License 2.0](LICENSE) 授權，著作權聲明見 [NOTICE](NOTICE)。
+- **香菜布丁角色圖保留所有權利**，不在 Apache 2.0 的範圍內。包括角色造型、`src/art/香菜布丁.png`、`src/art/sprites/` 裡的圖，以及內嵌在 `index.html` 的同一批圖。未經許可不得重製、修改、散布或商用，詳見 [src/art/LICENSE.txt](src/art/LICENSE.txt)。要用這份程式碼做自己的版本，請換成自己的角色圖。
+
+沒有使用第三方程式庫或音檔。
