@@ -6,8 +6,8 @@
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
 // bx by br 身體位移和旋轉（1.57 是往前倒平）；qx qy 壓扁拉長；lr 香菜相對身體的方向；ln 香菜沿著自己的方向伸長多少（中間會長出莖）
-// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；flat 是 1 時香菜固定在 LEVEL 的高度水平繞圈，rise 再高多少、far 再伸遠多少；kick 身體前面拉出一個圓鈍尖端多少，畫法在 KICK；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, flat: 0, rise: 0, far: 0, kick: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
+// bend st 底部不動、身體往前彎多少和拉長幾倍（往後彎是負的），畫法在 SPINE；low 從多低的地方開始彎（1 是貼近地面）；spin 繞著自己轉的角度；flat 是 1 時香菜固定在 LEVEL 的高度水平繞圈，rise 再高多少、far 再伸遠多少；kick 身體前面拉出一個圓鈍尖端多少，畫法在 KICK；sting 底部往下收成尖端多少，畫法在 STING；wave 身體像鞭子一樣起伏的幅度；lx ly 香菜額外的位移；ls 香菜大小；lf 香菜水平翻轉
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, low: 0, wave: 0, spin: 0, flat: 0, rise: 0, far: 0, kick: 0, sting: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1, flip: 1 };
 // 地面的招式都是：往後蓄力 → 拉長甩出去 → 打中時壓低 → 彈回來多晃一下。甩到底的時間要對上 MOVES 的 act，打中停格時才好看
 const HERO_ANIM = {
   l1: [[0, { bend: -.15, st: 1.1 }], [3, { bend: -.35, st: 1.6, lr: -.3, ln: 4, ls: 1.35 }], [5, { bend: 1.5, st: 1.8, lr: 0, ln: 12, ls: 1.5 }], [7, { bend: 2.7, low: .6, st: 1.5, lr: .5, ln: 26, ls: 1.5 }], [10, { bend: 2.8, low: .7, st: 1.35, lr: .7, ln: 22, ls: 1.5 }], [15, { bend: -.2, st: .93, lr: -.4, qx: 1.06 }], [19, { bend: .08, st: 1.03, lr: .15 }], [24, {}]],
@@ -55,6 +55,10 @@ function heroPose(e) {
   switch (e.state) {
     case 'atk':
       if (e.move === 'roll') { p.br = t * .42; p.ls = 1.5; p.lr = -.35; p.qx = p.qy = .95; }
+      if (e.move === 'pogo') {                   // 香菜像蜻蜓的翅膀一樣拍，快到地面時尖端縮回來
+        p.sting = (e.sting || 0) * clamp(e.y / 45, 0, 1); p.br = clamp(e.vx * e.face * .025, -.15, .15); p.qy = 1.04;
+        p.ls = 1.4; p.lf = 1 + .3 * Math.sin(T * 1.5); p.lr = Math.sin(T * 1.5) * .08;
+      }
       if (e.move === 'copter') { p.flip = Math.cos(t * .5); p.ls = 2; p.lf = Math.cos(t * 1.3); p.lr = Math.sin(t * .6) * .1; p.qy = 1.06; }
       break;
     case 'guard': return keyframes(POSE, HERO_ANIM.guard, t);
@@ -68,7 +72,6 @@ function heroPose(e) {
       if (e.y > 0 || e.hop) {
         const v = e.hop ? Math.cos(Math.PI * e.hop.t / e.hop.dur) : clamp(e.vy / 12, -1, 1);
         p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .07; p.br = v * -.08; p.lr = -v * .25;
-        if (e.gliding) { p.ls = 1.5; p.lf = Math.cos(T * 1.1); p.lr = 0; }
       } else if (Math.abs(e.vx) > .5) {
         if (e.running) Object.assign(p, slidePose(clamp(Math.abs(e.vx) / HERO.run, 0, 1), T));
         else {
@@ -112,6 +115,7 @@ function faceOf(e) {
   if (['hurt', 'air', 'down', 'dead'].includes(e.state)) return 'hurt';
   if (e.state === 'win') return 'win';
   if (e.state === 'guard') return 'brace';
+  if (e.move === 'pogo' && e.state === 'atk') return e.vy > 3 ? 'cheer' : 'glare';
   if (e.state === 'atk') { let f = 'shout'; for (const [t, n] of MOVE_FACE[e.move] || []) if (e.t >= t) f = n; return f; }
   return e.age % 190 < 7 ? 'blink' : 'calm';
 }
@@ -284,6 +288,26 @@ function drawKick(g, p, face) {
   g.lineWidth = 3.4; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK; g.stroke();
 }
 
+// 蜻蜓點水：嘴巴以下往下拉長、收窄成圓鈍的尖端。from 從貼圖的哪一列開始，long 拉多長，thin 尖端縮窄多少
+const STING = { from: 304, long: 46, thin: .6 };
+function drawSting(g, p, face) {
+  const img = madBody(0, face), rim = rimOf(img), low = 797 / 2, k = 2 * HK, mid = 235, row = 6, end = rim.length - 1 - [...rim].reverse().findIndex(x => x > 0);
+  const to = (u, v) => { const q = clamp((v - STING.from) / (end - STING.from), 0, 1.1), s = Math.min(1, q); return [(u - mid) * k * p.qx * (1 - p.sting * STING.thin * s * s * (3 - 2 * s)), (v - low) * k * p.qy + p.sting * STING.long * q]; };
+  g.save(); g.scale(k * p.qx, k * p.qy); g.drawImage(img, 0, 0, 470, STING.from + 1, -mid, -low, 470, STING.from + 1); g.restore();
+  for (let v0 = STING.from; v0 < end + row; v0 += row) for (const c of [0, 470]) {
+    const v1 = v0 + row, d = c ? 1 : -1, tri = [[[c, v0], [mid, v0], [c, v1]], [[mid, v0], [mid, v1], [c, v1]]];
+    texTri(g, img, 1.5, tri[0], tri[0].map(q => to(...q)));
+    texTri(g, img, 1.5, tri[1], tri[1].map(q => to(...q)), [[mid - d * 1.5, v0 - 1.5], [mid - d * 1.5, v1 + 1], [c, v1 + 1], [c, v1 - 1]]);
+  }
+  // 縮窄時外框會變細，沿著邊緣補一條一樣粗的線。身體左右對稱，左邊用右邊的邊緣
+  const line = [];
+  for (let v = STING.from - 6; v < end - 3; v += 6) line.push(to(rim[v] - 4, v));
+  const all = [...line, to(mid, end - 3), ...line.reverse().map(([x, y]) => [-x, y])];
+  g.beginPath(); g.moveTo(...all[0]);
+  for (let i = 1; i < all.length - 1; i++) g.quadraticCurveTo(...all[i], (all[i][0] + all[i + 1][0]) / 2, (all[i][1] + all[i + 1][1]) / 2);
+  g.lineTo(...all[all.length - 1]); g.lineWidth = 3.4; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK; g.stroke();
+}
+
 // 香菜的位置：頭頂跟著身體旋轉、彎曲、壓扁，甩出去時用莖連著。ax ay 是頭頂，x y 是香菜，tip 是頭頂朝的方向
 function leafSpot(p, bent, flip) {
   let hx = -18 * HK * p.qx * flip, hy = -702 * HK * p.qy, tip = p.br, back = false;
@@ -343,6 +367,7 @@ function drawHero(g, e) {
   g.save();
   g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
   if (bent) drawBent(g, bent, flip, p.at ? p.at(.4).spin : 0, faceOf(e));
+  else if (p.sting > .03) drawSting(g, p, faceOf(e));
   else if (p.kick > .05) drawKick(g, p, faceOf(e));
   else {
     g.scale(p.qx * flip * HK, p.qy * HK);

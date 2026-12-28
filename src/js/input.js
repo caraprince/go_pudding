@@ -87,6 +87,7 @@ const Input = {
       const dx = q.x - q.x0, dy = q.y - q.y0, d = {};
       if (Math.abs(dx) > 14) d[dx < 0 ? 'left' : 'right'] = true;
       if (Math.abs(dy) > 34 && Math.abs(dy) > Math.abs(dx)) d[dy < 0 ? 'up' : 'down'] = true;
+      if (dy > 22) h.dip = true;                 // 斜下也算按著下，才能邊移動邊往下戳
       for (const k in d) if (!q.dir[k]) this.press(k);
       q.dir = d;
       Object.assign(h, d);
@@ -129,6 +130,7 @@ const Input = {
     }
     if (x < -.35) h.left = true; if (x > .35) h.right = true;
     if (Math.abs(y) > .6 && Math.abs(y) > Math.abs(x)) h[y < 0 ? 'up' : 'down'] = true;
+    if (y > .4) h.dip = true;
     for (const a in this.pad) if (btn[this.pad[a]]) h[a] = true;
     for (const a in h) if (!this.padHeld[a]) { this.press(a); this.last = 'pad'; }
     if (edge(0)) this.press('ok');
