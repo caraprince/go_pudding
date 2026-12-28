@@ -61,10 +61,10 @@ function heroPose(e) {
   return p;
 }
 
-function heroFace(g, e) {          // 單位：原圖 4 倍座標，原點在布丁底部中央
+function heroFace(g, e) {          // 單位：原圖 4 倍座標，y 以原圖的布丁底部為 0
   const look = e.state === 'win' ? 0 : 34, hurt = ['hurt', 'air', 'down', 'dead'].includes(e.state);
   const mad = e.state === 'atk' || e.state === 'guard', blink = !hurt && !mad && e.age % 190 < 7;
-  g.save(); g.translate(look, 0);
+  g.save(); g.translate(look, 72);
   g.lineCap = g.lineJoin = 'round'; g.strokeStyle = INK;
   g.fillStyle = 'rgba(255,110,130,.75)';
   for (const x of [-214, 206]) { g.beginPath(); g.ellipse(x, -272, 42, 18, 0, 0, 7); g.fill(); }
@@ -101,15 +101,15 @@ function drawHero(g, e) {
   g.scale(e.face, 1);
   g.translate(p.bx, p.by);
   g.save();
-  g.translate(0, -48); g.rotate(p.br); g.translate(0, 48);
+  g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
   g.scale(p.qx * flip * HK, p.qy * HK);
-  g.drawImage(IMG.body, -470, -869, 940, 880);
+  g.drawImage(IMG.body, -470, -797, 940, 880);
   if (flip > 0) heroFace(g, e);
   g.restore();
 
   // 香菜：頭頂的位置跟著身體旋轉、壓扁，甩出去時用莖連著
-  const x0 = -18 * HK * p.qx * flip, y0 = -774 * HK * p.qy + 48, c = Math.cos(p.br), s = Math.sin(p.br);
-  const ax = x0 * c - y0 * s, ay = x0 * s + y0 * c - 48, x = ax + p.lx, y = ay + p.ly;
+  const x0 = -18 * HK * p.qx * flip, y0 = -702 * HK * p.qy + 44, c = Math.cos(p.br), s = Math.sin(p.br);
+  const ax = x0 * c - y0 * s, ay = x0 * s + y0 * c - 44, x = ax + p.lx, y = ay + p.ly;
   if (Math.hypot(p.lx, p.ly) > 5) {
     const up = Math.min(34, Math.hypot(p.lx, p.ly) * .6);
     g.lineCap = 'round';

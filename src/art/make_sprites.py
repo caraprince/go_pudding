@@ -30,11 +30,11 @@ def spline(pts, closed=False, n=40):
     return out
 
 
-# 布丁外框的中心線
-line = spline([(166, 960), (173, 870), (191, 735), (218, 595), (253, 466), (296, 380), (348, 332), (410, 304),
-               (500, 282), (600, 274), (700, 282), (790, 304), (862, 332), (914, 382), (953, 458), (987, 563),
-               (1022, 702), (1042, 832), (1054, 945), (1046, 985), (1016, 1022), (950, 1060), (870, 1084),
-               (740, 1102), (610, 1106), (470, 1102), (350, 1088), (255, 1058), (196, 1018)], True)
+# 布丁外框的中心線：上半照原圖，下半縮短、修圓成接近水滴的形狀
+line = spline([(199, 840), (192, 765), (203, 670), (226, 562), (257, 458), (298, 380), (348, 332), (410, 304),
+               (500, 282), (600, 274), (700, 282), (790, 304), (862, 332), (914, 382), (953, 458), (984, 562),
+               (1007, 670), (1018, 765), (1010, 840), (974, 912), (908, 970), (822, 1010), (716, 1033),
+               (605, 1040), (494, 1033), (388, 1010), (302, 970), (236, 912)], True)
 
 # 要補起來的區域：牌子、手、五官、香菜
 hole = Image.new('L', (W, H), 0)
@@ -86,11 +86,8 @@ fill = Image.fromarray(val.clip(0, 255).astype('uint8')).resize((W, H), Image.BI
 body = big.convert('RGB')
 m = Image.fromarray(((~known) & (h1)).astype('uint8') * 255).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3))
 body.paste(fill, mask=m)
-low = Image.new('L', (W, H), 0)   # 底部被陰影、牌子蓋住的一圈
-ImageDraw.Draw(low).rectangle((180, 1020, 1000, H), fill=255)
-body.paste(fill, mask=low.filter(ImageFilter.GaussianBlur(8)))
 shine = Image.new('L', (W, H), 0)
-stroke(ImageDraw.Draw(shine), spline([(274, 718), (264, 790), (256, 872)]), 235, 52)
+stroke(ImageDraw.Draw(shine), spline([(274, 718), (265, 780), (263, 836)]), 235, 52)
 body.paste((255, 255, 250), mask=shine.filter(ImageFilter.GaussianBlur(2)))
 d = ImageDraw.Draw(body)
 stroke(d, line, (8, 6, 16))
