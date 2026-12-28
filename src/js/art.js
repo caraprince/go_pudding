@@ -31,6 +31,12 @@ const WHIP = { l1: 3, l2: 1.2, l3: 3, finish: .8 };
 const whirl = t => t < 6 ? -.2 * t : Math.min(Math.PI * 2, -1.2 + (t - 6) * .7);
 function whipPose(move, t) { const p = keyframes(POSE, HERO_ANIM[move], t); if (move === 'finish') p.spin = whirl(t); return p; }
 
+// 跑動：貼著地面滑，身體壓低往前傾，像布丁一樣輕輕晃。u 是速度的比例
+function slidePose(u, T) {
+  const k = Math.sin(T * .45) * .025;
+  return { br: .2 * u, bx: 3 * u, qy: 1 - .13 * u + k * u, qx: 1 + .13 * u - k * u, lr: (-.75 + Math.sin(T * .6) * .1) * u, ls: 1 + .12 * u };
+}
+
 function heroPose(e) {
   const t = e.t, T = e.age;
   if (e.state === 'atk' && HERO_ANIM[e.move]) {
@@ -51,7 +57,7 @@ function heroPose(e) {
       if (e.move === 'copter') { p.flip = Math.cos(t * .5); p.ls = 2; p.lf = Math.cos(t * 1.3); p.lr = Math.sin(t * .6) * .1; p.qy = 1.06; }
       break;
     case 'guard': return keyframes(POSE, HERO_ANIM.guard, t);
-    case 'dodge': { const u = Math.sin(Math.PI * clamp(t / HERO.dodgeT, 0, 1)), d = Math.sign(e.vx * e.face) || 1; p.br = d * .3 * u; p.qy = 1 - .3 * u; p.qx = 1 + .24 * u; p.lr = -d * .9 * u; p.ls = 1 + .1 * u; break; }
+    case 'dodge': { const u = Math.sin(Math.PI * clamp(t / HERO.dodgeT, 0, 1)), d = Math.sign(e.vx * e.face) || 1; p.br = d * .3 * u; p.qy = 1 - .3 * u; p.qx = 1 + .24 * u; p.lr = -d * .9 * u; p.ls = 1 + .1 * u; if (e.flow) { const r = slidePose(1, T), f = easeOut(clamp(e.flow, 0, 1)); for (const k in r) p[k] = lerp(p[k], r[k], f); } break; }
     case 'hurt': p.br = -.28 * Math.max(0, 1 - t / 24); p.bx = -6; p.lr = -.45; p.qx = 1.05; p.qy = .94; break;
     case 'air': p.br = -clamp(t * .09, 0, 1.45); p.lr = -.5; break;
     case 'down': case 'dead': p.br = -1.5; p.by = 12; p.lr = -.3; p.ls = .9; p.qy = .9; break;
@@ -63,12 +69,10 @@ function heroPose(e) {
         p.qy = 1 + Math.abs(v) * .1; p.qx = 1 - Math.abs(v) * .07; p.br = v * -.08; p.lr = -v * .25;
         if (e.gliding) { p.ls = 1.5; p.lf = Math.cos(T * 1.1); p.lr = 0; }
       } else if (Math.abs(e.vx) > .5) {
-        if (e.running) {                    // 滑行：貼著地面，身體壓低往前傾，像布丁一樣輕輕晃
-          const u = clamp(Math.abs(e.vx) / HERO.run, 0, 1), k = Math.sin(T * .45) * .025;
-          p.br = .2 * u; p.bx = 3 * u; p.qy = 1 - .13 * u + k; p.qx = 1 + .13 * u - k; p.lr = (-.75 + Math.sin(T * .6) * .1) * u; p.ls = 1 + .12 * u;
-        } else {
-          const w = T * .3, k = Math.abs(Math.sin(w));
-          p.by = -k * 6; p.br = Math.sin(w) * .07 + .04; p.qy = .95 + k * .08; p.qx = 1.04 - k * .06; p.lr = Math.sin(w) * .12;
+        if (e.running) Object.assign(p, slidePose(clamp(Math.abs(e.vx) / HERO.run, 0, 1), T));
+        else {
+          const w = T * .3, k = Math.abs(Math.sin(w)), n = clamp(t / 8, 0, 1);      // 剛從別的動作接過來時，走路的彈跳慢慢加上去
+          p.by = -k * 6 * n; p.br = (Math.sin(w) * .07 + .04) * n; p.qy = lerp(1, .95 + k * .08, n); p.qx = lerp(1, 1.04 - k * .06, n); p.lr = Math.sin(w) * .12 * n;
         }
       } else {
         const k = Math.sin(T * .075);

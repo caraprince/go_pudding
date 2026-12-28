@@ -224,7 +224,7 @@ function nextMove(h, a) {                         // 目前狀態按下 a 會出
 function dodge(h, dir) {                          // 沒推方向就往後閃，臉還是朝著敵人
   const d = dir || -h.face;
   if (dir) h.face = dir;
-  setState(h, 'dodge'); h.vx = d * HERO.dodge; h.inv = Math.max(h.inv, HERO.dodgeInv); h.dodgeReq = 0; h.dodgeCool = HERO.dodgeT + 10; h.buf = null; h.running = false; h.squash = .5;
+  setState(h, 'dodge'); h.vx = d * HERO.dodge; h.inv = Math.max(h.inv, HERO.dodgeInv); h.dodgeReq = 0; h.dodgeCool = HERO.dodgeT + 10; h.buf = null; h.flow = h.running ? 1 : 0; h.running = false;
   Sound.play('slide'); fx('puff', { x: h.x - d * 20, y: 6, z: h.z, r: 16, life: 16 }); did('dash');
 }
 
@@ -286,10 +286,14 @@ function stepHero(h) {
     else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
     else if (!I.guard && h.t > 8) setState(h, 'free');
   } else if (h.state === 'dodge') {
-    h.vx *= h.t > 9 ? .86 : .97;
+    // 按著方向和閃躲鍵時直接滑進跑動：速度從閃躲降到跑速就停住，flow 讓姿勢也慢慢換過去
+    const run = I.dash && dir === h.face && h.vx * dir > 0, keep = h.vx * dir > 0 ? dir * (run ? HERO.run : HERO.walk) : 0;
+    h.flow = lerp(h.flow, run && h.t > 6 ? 1 : 0, .25);
+    h.vx = run && h.t > 4 ? lerp(h.vx, keep, .2) : h.vx * (h.t > 9 ? .86 : .97);
+    if (Math.abs(h.vx) < Math.abs(keep)) h.vx = keep;
     if (h.t % 4 === 1 && h.t < 14) fx('ghost', { x: h.x, y: 0, z: h.z, life: 12, flat: 1, e: { ...h } });
-    if (h.t % 3 === 0) fx('smear', { x: h.x, y: 0, z: h.z, r: 30, life: 22, flat: 1 });
-    if (h.t >= HERO.dodgeT || (h.buf && h.t > 11)) setState(h, 'free');      // 還按著就直接接跑動
+    if (h.age % 3 === 0) fx('smear', { x: h.x - Math.sign(h.vx) * 24, y: 0, z: h.z, r: 30, life: 26, flat: 1 });
+    if (h.t >= HERO.dodgeT || (h.buf && h.t > 11)) { setState(h, 'free'); if (run) { h.running = true; h.runT = 14; } }
   } else if (h.state === 'atk') stepAttack(h, dir);
   else if (h.state === 'hurt') { h.vx *= .85; if (h.t > 20) setState(h, 'free'); }
   else if (h.state === 'air') { h.inv = Math.max(h.inv, 2); }
