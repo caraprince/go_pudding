@@ -23,8 +23,9 @@ function drawWorld(g) {
       if (e.state === 'dead' && G.time % 6 < 3) return;
       const jit = G.stop > 0 && e.flash > 0 ? (G.time % 2 ? 3 : -3) : 0;
       g.translate(jit, 0); g.save(); g.scale(e.face, 1);
-      if (e.flash > 2) g.filter = 'brightness(1.9) saturate(.6)'; else if (e.state === 'windup' && e.t > e.windup - 14 && G.time % 6 < 3) g.filter = 'brightness(1.45)';
-      DRAW[e.kind](g, e); g.restore();
+      const white = e.flash > 2 ? .6 : e.state === 'windup' && e.t > e.windup - 14 && G.time % 6 < 3 ? .32 : 0;
+      if (white) drawWhite(g, e, white); else DRAW[e.kind](g, e);
+      g.restore();
       if (e.state === 'dizzy') for (let i = 0; i < 3; i++) { const a = e.age * .1 + i * 2.1; star(g, Math.cos(a) * 28, -e.h * (e.kind === 'boss' ? 1.05 : 1) - 12 + Math.sin(a) * 7, 7, '#ffe14a'); }
       if (e.kind !== 'boss' && e.hp > 0 && e.hp < e.hpMax && e.y <= 0) { g.fillStyle = INK; rr(g, -25, -e.h - 14, 50, 7, 3.5); g.fill(); g.fillStyle = '#ff6a4d'; rr(g, -23.5, -e.h - 12.5, 47 * e.hp / e.hpMax, 4, 2); g.fill(); }
     });
@@ -34,6 +35,15 @@ function drawWorld(g) {
   g.restore();
   g.drawImage(Bg.layers.vig.c, 0, 0, W, H);
   if (G.flash > 0) { g.fillStyle = `rgba(255,250,230,${G.flash * .06})`; g.fillRect(0, 0, W, H); }
+}
+// 閃白：先畫在小畫布上，蓋一層白色再貼回來。canvas 的 filter 很慢，敵人一多就會卡，舊的 Safari 也不支援
+const WHITE = { size: 420, k: 1.6, c: null };
+function drawWhite(g, e, a) {
+  const { size, k } = WHITE, c = WHITE.c ||= Object.assign(document.createElement('canvas'), { width: size * k, height: size * k }), o = c.getContext('2d');
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, c.width, c.height);
+  o.save(); o.scale(k, k); o.translate(size / 2, size * .7); DRAW[e.kind](o, e); o.restore();
+  o.globalCompositeOperation = 'source-atop'; o.fillStyle = `rgba(255,255,255,${a})`; o.fillRect(0, 0, c.width, c.height);
+  g.drawImage(c, -size / 2, -size * .7, size, size);
 }
 function aura(g, e) { const r = 80 + Math.sin(e.age * .4) * 8, a = g.createRadialGradient(0, -110, 5, 0, -110, r * 1.6); a.addColorStop(0, 'rgba(255,215,120,.85)'); a.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = a; g.fillRect(-r * 1.6, -110 - r * 1.6, r * 3.2, r * 3.2); }
 function star(g, x, y, r, color, rot = 0) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i % 2 ? r * .36 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fillStyle = color; g.fill(); }
@@ -153,7 +163,7 @@ const Menu = {
     if (m.name === 'options') return [...common, { t: '返回', go: () => this.close() }];
     if (m.name === 'pause' && G.practice) {
       const set = (k, v) => { Practice[k] = v; Practice.save(); }, n = PRACTICE_KINDS.length;
-      const kind = d => { set('kind', (Practice.kind + d + n) % n); G.foes = []; G.shots = []; G.boss = null; }, count = d => set('count', (Practice.count - 1 + d + 6) % 6 + 1), hit = () => set('hit', !Practice.hit), solo = PRACTICE_KINDS[Practice.kind][1][0] === 'boss';
+      const kind = d => { set('kind', (Practice.kind + d + n) % n); G.foes = []; G.shots = []; G.boss = null; }, most = PRACTICE_COUNTS.length, count = d => set('count', PRACTICE_COUNTS[(Math.max(0, PRACTICE_COUNTS.indexOf(Practice.count)) + d + most) % most]), hit = () => set('hit', !Practice.hit), solo = PRACTICE_KINDS[Practice.kind][1][0] === 'boss';
       return [{ t: '繼續', go: () => this.close() }, { t: '敵人種類', v: PRACTICE_KINDS[Practice.kind][0], side: kind, go: () => kind(1) },
         { t: '敵人數量', v: solo ? '1' : String(Practice.count), side: count, go: () => count(1) }, { t: '敵人攻擊', v: Practice.hit ? '開' : '關', side: hit, go: hit },
         { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '重新開始', go: () => { this.reset(); startPractice(); } }, { t: '回標題', go: toTitle }];

@@ -48,6 +48,7 @@ const STAGE_END = 2900 + VW;
 
 // 練習模式：畫面不捲動，敵人倒了就補。設定在暫停選單
 const PRACTICE_KINDS = [['全部', ['spoon', 'spoon', 'spoon', 'chili', 'chili', 'durian']], ['湯匙兵', ['spoon']], ['辣椒弟', ['chili']], ['榴槤大叔', ['durian']], ['榴槤大王', ['boss']]];
+const PRACTICE_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
 const Practice = { kind: 0, count: 3, hit: true, ...store.get('practice', {}), save() { store.set('practice', { kind: this.kind, count: this.count, hit: this.hit }); } };
 
 let uid = 1;
@@ -77,9 +78,9 @@ function startPractice() {
 }
 function stepPractice() {
   const live = G.foes.filter(f => f.hp > 0), kinds = PRACTICE_KINDS[Practice.kind][1], max = kinds[0] === 'boss' ? 1 : Practice.count;
-  if (live.length >= max) { G.waveWait = Math.max(G.waveWait, 25); return; }
+  if (live.length >= max) { G.waveWait = Math.max(G.waveWait, max > 6 ? 10 : 25); return; }
   if (--G.waveWait > 0) return;
-  G.waveWait = 25;
+  G.waveWait = max > 6 ? Math.round(150 / max) : 25;            // 數量多的時候補得快一點，才追得上
   const crowd = l => live.filter(f => f.lane === l).length, lane = [0, 1, 2].sort((a, b) => crowd(a) - crowd(b) || Math.random() - .5)[0];
   spawn(pick(kinds), lane, Math.random() < .5 ? -1 : 1);
 }
@@ -473,11 +474,13 @@ function stepFoe(f) {
       f.face = dx > 0 ? 1 : -1;
       let v = 0;
       if (alive) {
-        const want = f.kind === 'chili' ? clamp(dist, 300, 600) : same ? d.range * .72 : 130 + f.slot * 50;
+        // 練習模式敵人很多時，同一條線上的往後排隊，也不會全部擠到同一條線
+        const many = G.practice && Practice.count > 6, mates = l => G.foes.filter(o => o !== f && o.lane === l && o.hp > 0), queue = many ? mates(f.lane).filter(o => o.kind !== 'chili' && (o.x - h.x) * dx < 0 && Math.abs(o.x - h.x) < dist).length * 46 : 0;
+        const want = f.kind === 'chili' ? clamp(dist, 300, 600) : (same ? d.range * .72 : 130 + f.slot * 50) + queue;
         if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
-        if (!same && f.laneCool <= 0 && dist < 900) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
+        if (!same && f.laneCool <= 0 && dist < 900 && !(many && mates(f.lane + Math.sign(h.lane - f.lane)).length > Practice.count * .45)) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
         const crowd = G.foes.filter(o => o !== f && busy(o)).length;
-        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < 2 && f.x > L && f.x < R) tryAttack(f, dist, same);
+        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < (G.practice ? Math.max(2, Math.ceil(Practice.count / 5)) : 2) && f.x > L && f.x < R) tryAttack(f, dist, same);
         for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
       }
       if (f.state === 'move') f.vx = lerp(f.vx, v, .15);
