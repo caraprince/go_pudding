@@ -83,6 +83,8 @@ const Sound = {
     warn() { this.tone('square', 880, 880, .06, .1); },
     slam() { this.tone('sine', 120, 30, .45, 1); this.hiss('lowpass', 900, 70, .4, .9); },
     ult() { this.tone('sawtooth', 110, 880, .6, .18); this.tone('sine', 220, 1760, .6, .25); },
+    wind() { this.hiss('bandpass', 260, 1500, 1.3, .7, 0, undefined, .9); this.hiss('bandpass', 1400, 4200, 1, .18); },
+    jet() { this.hiss('bandpass', 700, 2600, .75, .55, 0, undefined, .8); this.tone('sawtooth', 150, 420, .5, .08); },
     move() { this.tone('triangle', 620, 680, .05, .18); },
     ok() { this.tone('triangle', 620, 640, .06, .25); this.tone('triangle', 930, 950, .1, .25, this.ctx.currentTime + .06); },
     go() { [523, 659, 784].forEach((f, i) => this.tone('square', f, f, .09, .1, this.ctx.currentTime + i * .08)); },

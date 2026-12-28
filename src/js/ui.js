@@ -15,10 +15,14 @@ function drawWorld(g) {
   g.fillStyle = 'rgba(12,4,22,.42)';
   for (const e of all) { const k = clamp(1 - ((e.y || 0) + (e.hopY || 0) * 1.6) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
   for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 150, 24, 0, 0, 7); g.stroke(); }
+  if (G.storm) drawStormGround(g, G.storm, cam);
   for (const f of G.fx) if (f.flat) drawFx(g, f, cam);
   if (h.hop || HINTS[G.hint]?.need === 'lane') { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
+  if (G.storm) for (const d of [-1, 1]) all.push({ z: G.storm.z + d * .3, paint: () => at({ x: G.storm.x, z: G.storm.z }, () => drawStorm(g, G.storm, d)) });
+  if (h.state === 'atk' && h.move === 'twister' && h.t >= MOVES.twister.act[0] && h.t < 58) all.push({ z: h.z + .01, paint: () => at(h, () => drawJet(g, h)) });
   all.sort((a, b) => a.z - b.z || (a.hero ? 1 : 0) - (b.hero ? 1 : 0));
   for (const e of all) {
+    if (e.paint) { e.paint(); continue; }
     if (e.hero) { if (e.inv > 0 && e.state === 'free' && !e.hop && G.time % 6 < 3) continue; at(e, () => { if (e.state === 'atk' && e.move === 'ult') { aura(g, e); } drawHero(g, e); }); }
     else if (e.d) at(e, () => {
       if (e.state === 'dead' && G.time % 6 < 3) return;
@@ -46,11 +50,10 @@ function drawWhite(g, e, a) {
   o.globalCompositeOperation = 'source-atop'; o.fillStyle = `rgba(255,255,255,${a})`; o.fillRect(0, 0, c.width, c.height);
   g.drawImage(c, -size / 2, -size * .7, size, size);
 }
-function aura(g, e) { const r = 80 + Math.sin(e.age * .4) * 8, a = g.createRadialGradient(0, -110, 5, 0, -110, r * 1.6); a.addColorStop(0, 'rgba(255,215,120,.85)'); a.addColorStop(1, 'rgba(255,160,60,0)'); g.fillStyle = a; g.fillRect(-r * 1.6, -110 - r * 1.6, r * 3.2, r * 3.2); }
+function aura(g, e) { const r = 80 + Math.sin(e.age * .4) * 8, a = g.createRadialGradient(0, -110, 5, 0, -110, r * 1.6); a.addColorStop(0, 'rgba(225,240,120,.85)'); a.addColorStop(1, 'rgba(120,200,70,0)'); g.fillStyle = a; g.fillRect(-r * 1.6, -110 - r * 1.6, r * 3.2, r * 3.2); }
 function star(g, x, y, r, color, rot = 0) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i % 2 ? r * .36 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fillStyle = color; g.fill(); }
 function leafShape(g, r, c) { g.drawImage(IMG.leaves, -r * 1.3, -r, r * 2.6, r * 2); }
 function drawThing(g, s) {
-  if (s.kind === 'leaf') { g.translate(0, -26); g.rotate(s.age * .55 * Math.sign(s.vx)); leafShape(g, 27); return; }
   if (s.kind === 'fire') {
     g.translate(0, -16); g.scale(Math.sign(s.vx), 1); const w = Math.sin(s.age * .9) * 3;
     for (const [r, c] of [[19, '#ff5a2a'], [13, '#ffb13b'], [7, '#fff3b0']]) { g.beginPath(); g.moveTo(-r * 2 - w, 0); g.quadraticCurveTo(-r * .4, -r * 1.3, r * .6, -r * .7); g.arc(r * .2, 0, r * .95, -.9, .9); g.quadraticCurveTo(-r * .4, r * 1.3, -r * 2 - w, 0); g.fillStyle = c; g.fill(); }
@@ -63,6 +66,49 @@ function drawThing(g, s) {
     g.beginPath(); g.moveTo(-13, -26); g.lineTo(13, -26); g.lineTo(19, 0); g.quadraticCurveTo(0, 6, -19, 0); g.closePath(); g.fillStyle = '#ffdc8a'; g.fill(); g.stroke();
     g.beginPath(); g.moveTo(-14, -26); g.quadraticCurveTo(0, -32, 14, -26); g.lineTo(16, -15); g.quadraticCurveTo(10, -10, 6, -16); g.quadraticCurveTo(0, -8, -6, -16); g.quadraticCurveTo(-11, -10, -16, -15); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.stroke();
   } else { g.translate(0, -16); leafShape(g, 20); }
+}
+// 香菜龍捲風。side -1 是主角後面那半圈，1 是前面那半圈
+function drawStormGround(g, s, cam) {
+  const u = easeOut(Math.min(1, s.t / 12)), a = Math.min(1, (s.life - s.t) / 14);
+  g.save(); g.beginPath(); g.rect(-20, GROUND, VW + 40, VH - GROUND + 40); g.clip(); g.globalAlpha = a;
+  g.beginPath(); g.ellipse(s.x - cam, groundY(s.z), STORM.r * u, STORM.r * STORM.deep * u, 0, 0, 7); g.fillStyle = 'rgba(150,220,90,.13)'; g.fill();
+  g.lineWidth = 7; g.strokeStyle = 'rgba(190,240,130,.75)'; g.setLineDash([90, 46]); g.lineDashOffset = -s.t * 16; g.stroke(); g.restore();
+}
+function drawStorm(g, s, side) {
+  const N = 21, up = Math.min(1, s.t / 14), T = s.t;
+  g.save(); g.globalAlpha = Math.min(1, s.t / 6, (s.life - s.t) / 14);
+  const at = i => ({ x: Math.sin(T * .13 + i * .42) * (6 + i * 1.6), y: -i * 48 * up, r: (56 + i * 13) * (.5 + .5 * up) });
+  if (side < 0) {                                // 半透明的風柱
+    g.beginPath(); for (let i = 0; i < N; i++) { const p = at(i); g.lineTo(p.x - p.r, p.y); } for (let i = N - 1; i >= 0; i--) { const p = at(i); g.lineTo(p.x + p.r, p.y); } g.closePath();
+    g.fillStyle = 'rgba(120,190,70,.26)'; g.fill();
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < N; i++) {
+    const p = at(i), a0 = side < 0 ? Math.PI : 0, spin = (T * .3 + i * 1.3) % Math.PI;
+    g.lineWidth = 9 + i * .5; g.strokeStyle = i % 2 ? 'rgba(232,255,190,.42)' : 'rgba(95,175,60,.5)';
+    g.beginPath(); g.ellipse(p.x, p.y, p.r, p.r * .24, 0, a0 + Math.max(0, spin - 1.3), a0 + Math.min(Math.PI, spin + .9)); g.stroke();
+    for (let k = 0; k < 3; k++) {
+      const a = T * .3 + i * 1.3 + k * 2.094, d = Math.sin(a);
+      if (d * side < 0) continue;
+      g.save(); g.translate(p.x + Math.cos(a) * p.r, p.y + d * p.r * .24); g.rotate(a * 1.4 + i); leafShape(g, (15 + i * .8) * (1 + d * .2)); g.restore();
+    }
+  }
+  g.restore();
+}
+// 香菜龍捲砲：橫躺的細長龍捲風
+function drawJet(g, h) {
+  const far = jetReach(h) / laneScale(h.z), T = h.t, step = 32, R = d => 13 + 27 * Math.min(1, d / 620);
+  g.save(); g.scale(h.face, 1); g.translate(60, -56); g.globalAlpha = clamp((58 - T) / 8, 0, 1); g.lineCap = 'round';
+  const y = d => Math.sin(d * .012 - T * .4) * 5 * Math.min(1, d / 200);
+  g.beginPath(); for (let d = 0; d <= far; d += step) g.lineTo(d, y(d) - R(d)); g.lineTo(far + 46, y(far)); for (let d = far - far % step; d >= 0; d -= step) g.lineTo(d, y(d) + R(d)); g.closePath();
+  g.fillStyle = 'rgba(120,190,70,.38)'; g.fill();
+  for (const side of [-1, 1]) for (let i = 0, d = 0; d <= far; i++, d += step) {
+    const r = R(d), a = T * .55 - i * .75;
+    g.lineWidth = 7; g.strokeStyle = i % 2 ? 'rgba(232,255,190,.55)' : 'rgba(95,175,60,.6)';
+    if (side > 0) { g.beginPath(); g.ellipse(d, y(d), r * .3, r, 0, -Math.PI / 2, Math.PI / 2); g.stroke(); }
+    for (const b of [a, a + Math.PI]) if (Math.cos(b) * side > 0) { g.save(); g.translate(d + (T * 9) % step, y(d) + Math.sin(b) * r); g.rotate(b + i); leafShape(g, (11 + 7 * Math.min(1, d / 500)) * (1 + .2 * side)); g.restore(); }
+  }
+  g.restore();
 }
 function drawFx(g, f, cam) {
   const k = f.t / f.life, o = f.follow || f, y = f.y + (f.follow ? f.follow.y : 0);
@@ -109,7 +155,7 @@ function drawHud(g) {
   const full = h.mp >= 100, bad = h.noMp > 0 && h.noMp % 8 > 3;
   bar(g, 92, 59, 180, 10, h.mp / 100, bad ? '#ff8a8a' : full && G.time % 20 < 10 ? '#eaffb8' : '#a5e67a', bad ? '#d33' : '#3f9a2c', 0);
   for (const t of [.2, .4, .6, .8]) { g.fillStyle = 'rgba(22,15,20,.55)'; g.fillRect(92 + 180 * t, 59, 2, 10); }
-  if (full) text(g, `${Input.label('ult')} 大絕！`, 284, 65, 15, '#d8ff9a', { align: 'left', line: 4 });
+  if (full) text(g, `前 後 下 上 ＋ ${Input.label('light')} 大絕！`, 284, 65, 15, '#d8ff9a', { align: 'left', line: 4 });
 
   if (G.boss && G.boss.hp > 0 && G.boss.t > 0) {
     const b = clamp(G.boss.hp / G.boss.hpMax, 0, 1); HUD.boss = b > HUD.boss ? b : Math.max(b, HUD.boss - .004);
@@ -139,8 +185,8 @@ function drawTouch(g) {
   g.save(); g.globalAlpha = q ? .6 : .35; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = 'rgba(20,10,30,.45)'; g.beginPath(); g.arc(bx, by, 56, 0, 7); g.fill(); g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.arc(q ? q.x : bx, q ? q.y : by, 24, 0, 7); g.fill(); g.restore();
   for (const b of TOUCH_BUTTONS) {
-    const on = Input.touchHeld[b.a], c = { light: '#ffd98a', heavy: '#ff8a5a', jump: '#8ad4ff', magic: '#a5e67a', ult: '#ffd23e' }[b.a] || '#fff';
-    g.save(); g.globalAlpha = on ? .95 : b.a === 'ult' && G.hero.mp < 100 ? .25 : .6; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fillStyle = on ? c : 'rgba(20,10,30,.6)'; g.fill(); g.lineWidth = 3; g.strokeStyle = c; g.stroke(); text(g, b.t, b.x, b.y + 1, b.r * .72, on ? INK : c); g.restore();
+    const on = Input.touchHeld[b.a], c = { light: '#ffd98a', heavy: '#ff8a5a', jump: '#8ad4ff', magic: '#a5e67a' }[b.a] || '#fff';
+    g.save(); g.globalAlpha = on ? .95 : b.a === 'magic' && G.hero.y <= 0 ? .3 : .6; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fillStyle = on ? c : 'rgba(20,10,30,.6)'; g.fill(); g.lineWidth = 3; g.strokeStyle = c; g.stroke(); text(g, b.t, b.x, b.y + 1, b.r * .72, on ? INK : c); g.restore();
   }
 }
 
@@ -245,7 +291,7 @@ const Menu = {
   help(g) {
     const L = a => Input.label(a), touch = Input.last === 'touch';
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
-    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['香菜魔法', L('magic')], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `${L('ult')}（綠色能量全滿）`]];
+    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['焦糖大爆發', `前 後 下 上 ${L('light')}（綠色能量全滿）`], ['香菜龍捲砲', `前 下 後 前 ${L('light')}（綠色能量兩格）`]];
     const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic');
     const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['蜻蜓點水', `空中按住 ${Input.last === 'touch' ? '搖桿往下' : '↓'} 和 ${l}`], ['飛踢', `跑動中 ${l}`], ['布丁滾滾', `跑動中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 120 + i * 35.5; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 16, w, 33, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };

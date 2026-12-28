@@ -22,9 +22,9 @@ const HERO_ANIM = {
   ah: [[0, { br: -.2, bend: -.3, by: -4 }], [7, { br: -.5, bend: -1.1, by: -20, st: 1.35, lr: -.5, ls: 1.6 }], [10, { br: 1.1, bend: 1.3, bx: 8, by: -14, st: 1.65, lr: .1, ln: 10, ls: 1.95 }], [34, { br: 1.1, bend: 1.4, bx: 8, by: -14, st: 1.45, lr: .05, ln: 6, ls: 1.85 }]],
   // 跑動攻擊：飛踢。身體往後仰，前面拉出一個圓鈍的尖端踢出去
   slide: [[0, { br: .2, qy: .87, qx: 1.13, lr: -.7 }], [2, { br: -.2, by: -8, qy: .84, qx: 1.1, lr: -.5 }], [4, { br: -.5, by: -22, qy: 1.08, kick: .95, lr: -.4, ls: 1.2 }], [7, { br: -.55, bx: 4, by: -26, qy: 1.12, qx: .98, kick: 1.1, lr: -.5, ls: 1.2 }], [19, { br: -.5, bx: 4, by: -20, qy: 1.1, qx: .98, kick: 1, lr: -.4, ls: 1.15 }], [23, { br: -.25, by: -7, kick: .2, lr: -.1 }], [26, { br: -.05, qy: .88, qx: 1.1, lr: .3 }], [29, { qy: 1.04, qx: .97, lr: .1 }], [32, {}]],
-  magic: [[0, { lr: .1 }], [7, { br: -.16, lx: -14, ly: -6, lr: -.9, ls: 1.35, qy: .92 }], [10, { br: .22, bx: 8, lx: 30, ly: 22, lr: 1.4, ls: 1.4, qy: 1.05 }], [12, { br: .18, bx: 8, lr: .3, ls: .3 }], [28, {}]],
+  twister: [[0, { lr: .1 }], [8, { br: -.2, lx: -14, ly: -6, lr: -.9, ls: 1.35, qy: .9, qx: 1.08 }], [13, { br: .3, bx: 10, lx: 34, ly: 30, lr: 1.45, ls: 1.5, qy: 1.05 }], [50, { br: .26, bx: 4, lx: 34, ly: 30, lr: 1.45, ls: 1.5, qy: 1.02 }], [57, { br: -.08, lr: -.3 }], [66, {}]],
   guard: [[0, { lx: 16, ly: 10, ls: 1.2 }], [4, { lx: 34, ly: 72, lr: .08, ls: 1.85, br: -.06, qy: .92, qx: 1.05 }]],
-  ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [82, { by: -78, ls: 2.8 }], [96, { qy: .8, qx: 1.15 }], [104, {}]]
+  ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [94, { by: -78, ls: 2.8 }], [107, { qy: .8, qx: 1.15 }], [116, {}]]
 };
 
 // 鞭子：越靠近香菜的部分，動作晚越多格，甩動才會從底部一路傳到末端。whirl 是收尾轉圈的角度：先往回扭，再轉一整圈
@@ -48,7 +48,8 @@ function heroPose(e) {
       return p;
     }
     const p = keyframes(POSE, HERO_ANIM[e.move], t);
-    if (e.move === 'ult' && t > 20 && t < 90) p.lr = Math.sin(t * .5) * .28;
+    if (e.move === 'ult' && t > 20 && t < 100) { p.flip = Math.cos(t * .45); p.lr = Math.sin(t * .5) * .15; }
+    if (e.move === 'twister' && t > 12 && t < 52) { p.lf = Math.cos(t * 1.1); p.bx += Math.sin(t * 2.2) * 1.5; }
     return p;
   }
   const p = { ...POSE };
@@ -109,7 +110,7 @@ const MOVE_FACE = {
   l1: [[0, 'strain'], [5, 'shout'], [15, 'calm']], l2: [[0, 'strain'], [4, 'focus'], [14, 'calm']], l3: [[0, 'smirk'], [10, 'cheer'], [22, 'smirk']],
   finish: [[0, 'strain'], [7, 'roar'], [30, 'proud']], h: [[0, 'strain'], [12, 'roar'], [25, 'smirk']], launch: [[0, 'strain'], [7, 'upward']],
   al1: [[0, 'shout']], al2: [[0, 'focus']], al3: [[0, 'strain'], [5, 'roar']], ah: [[0, 'strain'], [9, 'glare']],
-  slide: [[0, 'strain'], [3, 'proud'], [22, 'smirk']], roll: [[0, 'dizzy']], copter: [[0, 'cheer']], magic: [[0, 'strain'], [9, 'blow']], ult: [[0, 'pray'], [28, 'proud'], [90, 'smirk']]
+  slide: [[0, 'strain'], [3, 'proud'], [22, 'smirk']], roll: [[0, 'dizzy']], copter: [[0, 'cheer']], twister: [[0, 'strain'], [12, 'blow'], [54, 'smirk']], ult: [[0, 'pray'], [28, 'proud'], [100, 'smirk']]
 };
 function faceOf(e) {
   if (['hurt', 'air', 'down', 'dead'].includes(e.state)) return 'hurt';
@@ -415,6 +416,7 @@ const enemyPose = e => {
     case 'recover': p.rot = .75 * Math.max(0, 1 - t / 14); p.a = Math.max(0, 1 - t / 14); break;
     case 'hurt': p.rot = -.3 + Math.sin(t * .8) * .06; p.x = t < 8 ? Math.sin(t * 2.4) * 3 : 0; break;
     case 'air': p.rot = -clamp(t * .12, 0, 1.5) * (e.spin || 1); break;
+    case 'swirl': p.rot = e.swirl.a * 1.1; break;
     case 'down': case 'dead': p.rot = -1.5; p.qy = .94; break;
     case 'getup': p.rot = -1.5 * Math.max(0, 1 - t / 16); break;
     case 'dizzy': p.rot = Math.sin(e.age * .12) * .14; break;
@@ -424,12 +426,12 @@ const enemyPose = e => {
   if (e.squash > .02) { p.qy *= 1 - .2 * e.squash; p.qx *= 1 + .16 * e.squash; }
   return p;
 };
-const eyeMode = e => e.state === 'dizzy' ? 'dizzy' : ['hurt', 'air', 'down', 'dead'].includes(e.state) ? 'hurt' : 'mad';
+const eyeMode = e => e.state === 'dizzy' ? 'dizzy' : ['hurt', 'air', 'swirl', 'down', 'dead'].includes(e.state) ? 'hurt' : 'mad';
 
 function drawSpoon(g, e) {
   const p = enemyPose(e), step = Math.abs(e.vx) > .3 && e.y <= 0 ? Math.sin(e.age * .28) * 7 : 0;
   g.translate(p.x, p.y);
-  if (e.state !== 'air' && e.state !== 'down' && e.state !== 'dead') { limb(g, -8 + step, -4, 7, '#3d5a9c'); limb(g, 9 - step, -4, 7, '#3d5a9c'); }
+  if (e.state !== 'air' && e.state !== 'swirl' && e.state !== 'down' && e.state !== 'dead') { limb(g, -8 + step, -4, 7, '#3d5a9c'); limb(g, 9 - step, -4, 7, '#3d5a9c'); }
   g.translate(0, -8); g.rotate(p.rot); g.scale(p.qx, p.qy);
   const s = g.createLinearGradient(-26, 0, 26, 0);
   s.addColorStop(0, '#8fa3bd'); s.addColorStop(.3, '#f4f8ff'); s.addColorStop(.55, '#b9c7da'); s.addColorStop(1, '#6d7f9c');
@@ -449,7 +451,7 @@ function drawSpoon(g, e) {
 function drawChili(g, e) {
   const p = enemyPose(e), step = Math.abs(e.vx) > .3 && e.y <= 0 ? Math.sin(e.age * .3) * 6 : 0;
   g.translate(p.x, p.y);
-  if (e.state !== 'air' && e.state !== 'down' && e.state !== 'dead') { limb(g, -7 + step, -4, 6.5, '#7b1f1a'); limb(g, 9 - step, -4, 6.5, '#7b1f1a'); }
+  if (e.state !== 'air' && e.state !== 'swirl' && e.state !== 'down' && e.state !== 'dead') { limb(g, -7 + step, -4, 6.5, '#7b1f1a'); limb(g, 9 - step, -4, 6.5, '#7b1f1a'); }
   g.translate(0, -7); g.rotate(p.rot * .8); g.scale(p.qx, p.qy);
   const s = g.createLinearGradient(-24, 0, 26, 0);
   s.addColorStop(0, '#ff7a52'); s.addColorStop(.35, '#ee2f2a'); s.addColorStop(1, '#a30f20');
@@ -470,7 +472,7 @@ function drawDurian(g, e) {
   const S = boss ? 1.42 : 1.05;
   g.scale(S, S); g.translate(p.x, p.y);
   if (roll) { g.translate(0, -44); g.rotate(e.t * .4); g.translate(0, 44); }
-  else if (!['air', 'down', 'dead'].includes(e.state)) { limb(g, -18 + step, -5, 10, '#6b4a22'); limb(g, 18 - step, -5, 10, '#6b4a22'); }
+  else if (!['air', 'swirl', 'down', 'dead'].includes(e.state)) { limb(g, -18 + step, -5, 10, '#6b4a22'); limb(g, 18 - step, -5, 10, '#6b4a22'); }
   if (!roll) { g.translate(0, -44); g.rotate(e.atk === 'roll' || e.atk === 'jump' ? p.rot * .4 : p.rot * .7); g.translate(0, 44); g.scale(p.qx, p.qy); }
   g.lineWidth = 4.2 / S * 1.1; g.strokeStyle = INK; g.lineJoin = 'round';
   g.beginPath(); g.moveTo(-6, -84); g.quadraticCurveTo(-8, -98, -4, -104); g.lineTo(8, -103); g.quadraticCurveTo(6, -94, 7, -84); g.closePath(); g.fillStyle = '#8a6532'; g.fill(); g.stroke();

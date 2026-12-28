@@ -25,10 +25,16 @@ const MOVES = {
   slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
   pogo: { dur: 999, act: [3, 999], box: [-34, 40, -34, 24], dmg: 6, kb: .6, air: 1, stop: 4, next: 999, snd: 'swing' },
   roll: { dur: 42, act: [6, 34], box: [-50, 62, 0, 100], dmg: 6, launch: [7, 6], power: 2, rehit: 9, stop: 4, next: 38, dash: 8.6, snd: 'swingBig' },
-  magic: { dur: 28, act: [99, 99], box: [0, 0, 0, 0], dmg: 0, next: 18, cost: 20, snd: 'leaf' },
+  twister: { dur: 66, act: [14, 50], box: null, dmg: 5, kb: 2.4, power: 1, rehit: 8, stop: 2, next: 58, cost: 40, snd: 'leaf', end: { dmg: 12, launch: [9, 9], power: 2, stop: 8 } },
   copter: { dur: 46, act: [3, 44], box: [-84, 84, -20, 125], dmg: 5, launch: [.6, 6], power: 1, air: 1, rehit: 7, stop: 2, next: 46, cost: 20, snd: 'leaf' },
-  ult: { dur: 104, act: [999, 999], box: [0, 0, 0, 0], dmg: 0, next: 104, cost: 100, snd: 'ult' }
+  ult: { dur: 116, act: [999, 999], box: null, dmg: 0, next: 116, cost: 100, snd: 'ult' }
 };
+
+// 方向指令：依序推完方向再按輕攻擊。F 前、B 後、D 下、U 上，第一個方向就是「前」
+const COMMANDS = [['ult', 'FBDU'], ['twister', 'FDBF']];
+const COMMAND = { gap: 30, last: 22, extra: 2 };          // 每個方向之間、最後一個方向到輕攻擊最多幾格；中間可以多滑到幾個方向
+// 焦糖大爆發的龍捲風：r 地面圓圈的半徑（deep 是透視壓扁的比例），rise 捲上天花幾格
+const STORM = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 5, fall: 38 };
 
 const FOES = {
   spoon: { name: '湯匙兵', hp: 42, w: 46, h: 104, spd: 2.1, range: 78, wind: 26, act: [3, 8], rec: 30, dmg: 9, box: [0, 88, 0, 110], cool: [50, 120] },
@@ -56,7 +62,7 @@ const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], t
 
 /* ───── 開局 ───── */
 function newHero() {
-  return { id: uid++, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: HERO.hp, hpMax: HERO.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0 };
+  return { id: uid++, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: HERO.hp, hpMax: HERO.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
 }
 function startGame(zone = 0, keep = null) {
   G.hero = newHero();
@@ -65,7 +71,7 @@ function startGame(zone = 0, keep = null) {
   G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam; G.camY = 0;
   if (zone) { G.hero.x = G.cam + 200; G.hero.mp = 60; }
   G.shake = 0; G.stop = 0; G.slow = 0; G.flash = 0; G.dark = 0;
-  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0;
+  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0; G.storm = null;
   G.stat = keep || { time: 0, taken: 0, best: 0, retry: 0, ko: 0 };
   G.hint = zone ? HINTS.length : 0; G.hintT = 0;
   G.mode = 'play'; G.practice = false;
@@ -92,7 +98,7 @@ const HINTS = [
   { need: 'finish', text: () => `連按 ${Input.label('light')} 四下，把敵人打飛出去撞倒別人` },
   { need: 'launch', text: () => `${Input.label('light')} 接 ${Input.label('heavy')} 可以把敵人挑上天，再按 ${Input.label('jump')} 追上去打` },
   { need: 'guard', text: () => `按住 ${Input.label('guard')} 防禦，敵人打到的瞬間才按會彈開攻擊` },
-  { need: 'magic', text: () => `${Input.label('magic')} 射出香菜飛刃，綠色能量滿了按 ${Input.label('ult')} 放大絕` }
+  { need: 'magic', text: () => `依序推 前、下、後、前，再按 ${Input.label('light')}，噴出香菜龍捲砲` }
 ];
 function did(what) { const h = HINTS[G.hint]; if (h && h.need === what && G.hintT > 40) { G.hint++; G.hintT = 0; } }
 
@@ -114,6 +120,7 @@ function stepGame() {
   if (G.slow > 0 && G.slow-- % 3) { stepFx(true); return; }
   if (G.mode === 'play') G.stat.time++;
   stepHero(h);
+  if (G.storm) stepStorm(G.storm);
   G.foes.forEach(stepFoe);
   G.shots.forEach(stepShot); G.shots = G.shots.filter(s => s.life > 0);
   G.items.forEach(stepItem); G.items = G.items.filter(s => s.life > 0);
@@ -190,7 +197,13 @@ function setState(e, s) { e.state = s; e.t = 0; }
 function readHero(h) {
   const P = Input.pressed;
   if (G.mode !== 'play') return;
-  for (const a of ['light', 'heavy', 'jump', 'magic', 'ult']) if (P[a]) h.buf = { a, t: 11 };
+  const log = h.dirs, now = G.time;
+  for (const d of Object.keys(P)) if (['left', 'right', 'up', 'down'].includes(d)) log.push({ d, t: now });
+  if (log.length > 8) log.splice(0, log.length - 8);
+  if (log.length && Input.held[log.at(-1).d]) log.at(-1).t = now;      // 按住不放的方向，從放開才開始算時間
+  for (const a of ['light', 'heavy', 'jump', 'magic']) if (P[a]) h.buf = { a, t: 11 };
+  const c = P.light && h.y <= 0 && readCommand(log, now);
+  if (c) { h.buf = { a: c.move, t: 16, face: c.face }; h.dirs = []; }
   if (h.buf && !h.hop && --h.buf.t <= 0) h.buf = null;
   if (P.dash) h.dodgeReq = 10;
   else if (h.dodgeReq > 0) h.dodgeReq--;
@@ -199,24 +212,43 @@ function readHero(h) {
   if (h.laneReq && --h.laneReq.t <= 0) h.laneReq = null;
 }
 
+// 從最後一個方向往回比對
+function readCommand(log, now) {
+  for (const [move, seq] of COMMANDS) {
+    let i = log.length - 1, t = now, gap = COMMAND.last, extra = 0, face = 0, k = seq.length - 1;
+    const side = d => d === 'right' ? 1 : d === 'left' ? -1 : 0;
+    for (; i >= 0 && k >= 0; i--) {
+      const { d, t: at } = log[i], s = side(d), c = seq[k];
+      if (t - at > gap) break;
+      const ok = c === 'U' ? d === 'up' : c === 'D' ? d === 'down' : s && (!face || s === (c === 'F' ? face : -face));
+      if (!ok) { if (k === seq.length - 1 || ++extra > COMMAND.extra) break; t = at; continue; }
+      if (s) face = c === 'F' ? s : -s;
+      t = at; gap = COMMAND.gap; k--;
+    }
+    if (k < 0) return { move, face };
+  }
+  return null;
+}
+
 function startMove(h, name, dir) {
   const m = MOVES[name];
-  if (m.cost) { if (h.mp < m.cost) { h.noMp = 30; h.buf = null; Sound.play('warn'); return false; } h.mp -= m.cost; }
+  if (h.buf?.face) dir = h.buf.face;
+  if (m.cost) { if (h.mp < m.cost) { h.noMp = 30; h.buf = null; Sound.play('warn'); fx('word', { s: '能量不夠', x: h.x, y: h.y + 135, z: h.z, vy: .6, life: 34, color: '#c9f59a', size: 28 }); return false; } h.mp -= m.cost; }
   setState(h, 'atk'); h.move = name; h.hits = new Map(); h.buf = null; h.landed = false; h.sting = 0; h.pogoOn = null;
   if (dir) h.face = dir;
   if (m.dash) h.vx = h.face * m.dash; else if (h.y <= 0) h.vx = 0;
   if (name === 'ult') { h.inv = 120; h.vy = 0; h.y = 0; G.dark = 104; did('magic'); Input.rumble(500, .6); }
   if (name === 'finish') did('finish');
-  if (name === 'magic') did('magic');
-  if (name === 'copter') { h.vy = 3; did('magic'); }
+  if (name === 'twister') { did('magic'); h.running = false; }
+  if (name === 'copter') h.vy = 3;
   if (!m.arc && !m.trail) Sound.play(m.snd);
   return true;
 }
 
 function nextMove(h, a) {                         // 目前狀態按下 a 會出什麼招
   const air = h.y > 0, m = h.state === 'atk' ? h.move : null;
-  if (a === 'ult') return air ? null : 'ult';
-  if (a === 'magic') return air ? 'copter' : 'magic';
+  if (a === 'ult' || a === 'twister') return air ? null : a;
+  if (a === 'magic') return air ? 'copter' : null;
   if (air) {
     if (a === 'heavy') return 'ah';
     return { al1: 'al2', al2: 'al3' }[m] || (m ? null : h.airUsed ? null : 'al1');
@@ -353,7 +385,7 @@ function stepAttack(h, dir) {
   if (h.y > 0 && MOVES[h.move].air && h.move.startsWith('al') && h.t > 5 && G.mode === 'play' && poking(Input.held)) { startMove(h, 'pogo', dir); return; }
   const m = MOVES[h.move], t = h.t;
   if (m.dash) { h.vx *= t > m.act[1] ? .84 : .985; if (h.age % 4 === 0) fx('puff', { x: h.x - h.face * 30, y: 5, z: h.z, r: 12, life: 14 }); }
-  else if (h.y <= 0) h.vx = t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
+  else if (h.y <= 0) h.vx = m.push && t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
   else h.vx = lerp(h.vx, dir * 3, h.move === 'copter' ? .1 : .04);
 
   if (m.trail && (m.sweep ? m.sweep.some(w => w[0] === t) : t === m.act[0])) Sound.play(m.snd);
@@ -373,31 +405,30 @@ function stepAttack(h, dir) {
       s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e'); G.fx.push({ type: 'word', s: '打回去！', x: h.x, y: 130, z: h.z, vx: 0, vy: .8, t: 0, life: 40, color: '#ffd23e' });
     }
   }
-  if (h.move === 'magic' && t === 11) {
-    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: 11, life: 110, age: 0, hits: new Set() });
-    burst(h.x + h.face * 40, 60, h.z, 8, ['#6fcf4a', '#a5e67a'], 5, { leaf: 1 });
+  if (h.move === 'twister' && t >= m.act[0] && t <= m.act[1]) {
+    const x = h.x + h.face * 60, far = jetReach(h), end = t === m.act[1];
+    if (t === m.act[0]) { Sound.play('jet'); shake(6); Input.rumble(400, .6); fx('word', { s: '香菜龍捲砲！', x: h.x, y: 165, z: h.z, vy: .5, life: 40, color: '#c9f59a' }); }
+    if (t % 2 === 0) fx('dot', { x: x + h.face * rand(0, far), y: rand(20, 95), z: h.z, vx: h.face * rand(6, 14), vy: rand(-1, 3), r: rand(3, 5), color: pick(['#6fcf4a', '#a5e67a', '#3f9a2c']), life: 20, leaf: 1 });
+    const inJet = o => Math.abs(o.z - h.z) < .55 && (o.x - h.x) * h.face > 0 && Math.abs(o.x - x) < far + o.w / 2 && o.y < 125;
+    for (const f of G.foes) if (inJet(f) && (end || t - (h.hits.get(f.id) ?? -99) >= m.rehit) && strike(f, end ? m.end : m, h.face, f.x - h.face * 60, true)) h.hits.set(f.id, t);
+    for (const s of G.shots) if (s.foe && inJet(s)) { s.life = 0; burst(s.x, s.y + 16, s.z, 8, ['#ffb13b', '#a5e67a'], 5); }
   }
   if (h.move === 'copter') { if (t % 3 === 0) burst(h.x, h.y + 70, h.z, 2, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 8, { leaf: 1 }); if (t < 24) h.vy = Math.max(h.vy, 2.2); }
-  if (h.move === 'ult') {
-    if (t === 28) { h.y = 0; shake(6); }
-    if ([40, 54, 68, 82].includes(t)) {
-      const last = t === 82;
-      shake(last ? 18 : 10); G.flash = last ? 8 : 4; Sound.play('slam'); Input.rumble(180, 1);
-      for (let l = 0; l < 3; l++) fx('wave', { x: h.x, y: 0, z: l, life: 30, r: VW });
-      for (let i = 0; i < 12; i++) burst(G.cam + rand(0, VW), rand(20, 200), pick([0, 1, 2]), 2, ['#a5532a', '#d98a3f', '#6b2c18', '#6fcf4a'], 10);
-      for (const f of G.foes) if (f.state !== 'dead' && Math.abs(f.x - G.cam - VW / 2) < VW / 2 + 40) strike(f, { dmg: last ? 34 : 12, launch: last ? [10, 11] : [0, 8], power: 3, stop: last ? 10 : 3 }, Math.sign(f.x - h.x) || 1, h.x, true);
-      G.shots.forEach(s => { if (s.foe) s.life = 0; });
-    }
+  if (h.move === 'ult' && t === 24) {
+    h.y = 0; G.flash = 5; shake(12); Sound.play('slam'); Sound.play('wind');
+    G.storm = { x: h.x, z: h.z, t: 0, life: STORM.life };
+    fx('word', { s: '焦糖大爆發！', x: h.x, y: 215, z: h.z, vy: .4, life: 50, color: '#ffd23e', size: 44 });
   }
   // 接下一招
   const b = h.buf?.a;
   if (b && h.state === 'atk' && h.move !== 'ult') {
     if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch'; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
-    else if (t >= m.next || ((b === 'magic' || b === 'ult') && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
+    else if (t >= m.next || ((b === 'twister' || b === 'ult') && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
   }
   if (h.state === 'atk' && t >= m.dur) { if (h.y > 0) h.airUsed = true; setState(h, 'free'); h.running = false; }
 }
 
+const jetReach = h => Math.min((h.t - MOVES.twister.act[0] + 1) * 85, Math.max(0, (h.face > 0 ? G.cam + VW - h.x : h.x - G.cam) - 60));      // 龍捲砲噴到多遠，最遠到畫面邊緣
 function overlap(a, box, b) {
   const s = laneScale(a.z), x0 = a.x + (a.face > 0 ? box[0] : -box[1]) * s, x1 = a.x + (a.face > 0 ? box[1] : -box[0]) * s;
   return x1 > b.x - b.w / 2 && x0 < b.x + b.w / 2 && a.y + box[3] > b.y && a.y + box[2] < b.y + b.h;
@@ -405,7 +436,7 @@ function overlap(a, box, b) {
 
 /* ───── 打中敵人 ───── */
 function strike(f, m, dir, fromX, ult) {
-  if (f.state === 'dead' || f.state === 'getup' || f.state === 'enter' && f.t < 0 || (f.state === 'down' && !ult)) return false;
+  if (f.state === 'dead' || f.state === 'swirl' || f.state === 'getup' || f.state === 'enter' && f.t < 0 || (f.state === 'down' && !ult)) return false;
   const h = G.hero;
   G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo);
   const dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (G.combo - 1) * .025) * (f.state === 'dizzy' ? 1.4 : 1)));
@@ -501,6 +532,7 @@ function stepFoe(f) {
     case 'recover': f.vx *= .8; if (f.t > d.rec) { setState(f, 'move'); f.cool = rand(...d.cool); f.atk = null; } break;
     case 'hurt': f.vx *= .86; if (f.t > f.stun) { setState(f, 'move'); f.cool = Math.max(f.cool, 20); } break;
     case 'dizzy': f.vx *= .8; if (f.t > (f.kind === 'boss' ? 120 : 110)) { setState(f, 'move'); f.cool = 10; f.armorHp = 0; } break;
+    case 'swirl': stepSwirl(f, L, R); return;
     case 'air': stepLaunched(f, L, R); break;
     case 'down': f.vx *= .8; if (f.t > 30) setState(f, 'getup'); break;
     case 'getup': if (f.t > 20) { setState(f, 'move'); f.juggle = 0; f.cool = rand(20, 50); } break;
@@ -561,6 +593,36 @@ function runAttack(f, dx, L, R) {
   if (f.t > d.act[1] + 6) setState(f, 'recover');
 }
 
+/* ───── 香菜龍捲風 ───── */
+function stepStorm(s) {
+  if (++s.t > s.life) { G.storm = null; return; }
+  for (let l = 0; l < 2; l++) { const a = rand(0, 6.28), r = rand(60, 220); fx('dot', { x: s.x + Math.cos(a) * r, y: rand(0, 60), z: clamp(s.z + Math.sin(a) * .3, 0, 2), r: rand(3, 6), color: pick(['#6fcf4a', '#a5e67a', '#3f9a2c']), leaf: 1, life: 26, vx: -Math.sin(a) * 6, vy: rand(6, 13) }); }
+  if (s.t % 12 === 1) { shake(5); Input.rumble(120, .7); }
+  for (const o of G.shots) if (o.foe) o.life = 0;
+  if (s.t < 40) for (const f of G.foes) if (!f.sky && !['dead', 'swirl'].includes(f.state) && f.hp > 0 && !(f.state === 'enter' && f.t < 0) && inStorm(s, f)) {
+    if (f.hop) { f.y += f.hopY; f.hop = null; f.hopY = 0; }
+    const dx = f.x - s.x;
+    Object.assign(f, { swirl: { x: s.x, z: s.z, r: Math.abs(dx), a: dx < 0 ? Math.PI : 0, x0: f.x, y0: f.y, z0: f.z, out: STORM.rise + Math.floor(rand(0, 22)) }, vx: 0, vy: 0, atk: null, windup: 0 });
+    setState(f, 'swirl');
+  }
+}
+// 地面上的圓形範圍，用畫面上的距離算，所以三條戰線都包含在內
+const inStorm = (s, f) => Math.hypot(f.x - s.x, (groundY(f.z) - groundY(s.z)) / STORM.deep) < STORM.r;
+function stepSwirl(f, L, R) {
+  const w = f.swirl, u = Math.min(1, f.t / STORM.rise), k = Math.min(1, f.t / 16);
+  w.a += .14 + .12 * u;
+  const r = lerp(w.r, 80 + 170 * u, k);
+  f.x = w.x + Math.cos(w.a) * r; f.z = clamp(lerp(w.z0, w.z + Math.sin(w.a) * .22, k), 0, 2); f.y = w.y0 + u * u * 900;
+  if (f.t % STORM.tick === 7 && f.t < STORM.rise) {
+    f.hp = Math.max(1, f.hp - STORM.dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');
+    fx('num', { s: STORM.dmg, x: f.x, y: f.y + f.h + 6, z: f.z, vy: 2.4, g: .09, life: 30 });
+  }
+  if (f.t >= w.out) {                            // 隨機掉到某一條戰線
+    f.lane = f.z = Math.floor(rand(0, 3)); f.x = clamp(w.x + rand(-420, 420), L, R); f.juggle = 0;
+    launch(f, rand(-1.5, 1.5), -8); f.y = 760; f.sky = 1; f.bowl = 0;
+  }
+}
+
 function stepLaunched(f, L, R) {
   f.vy -= GRAV * (.92 + f.juggle * .035); f.y += f.vy;
   if ((f.x < L && f.vx < 0) || (f.x > R && f.vx > 0)) {
@@ -571,6 +633,12 @@ function stepLaunched(f, L, R) {
     f.hitOthers.add(o.id);
     strike(o, { dmg: 10, launch: [Math.abs(f.vx) * .7, 7], power: 2, stop: 7, bowl: 1 }, Math.sign(f.vx), f.x);
     fx('word', { s: '保齡球！', x: o.x, y: 130, z: o.z, vy: .7, life: 40, color: '#ffce3a' });
+  }
+  if (f.y <= 0 && f.sky) {                       // 從龍捲風掉下來，重重摔在地上
+    f.sky = 0; f.y = 0; shake(12); Sound.play('slam'); fx('ring', { x: f.x, y: 2, z: f.z, r: 90, life: 18, flat: 1, color: '#c9f59a' });
+    strike(f, { dmg: STORM.fall, launch: [2.5, 8], power: 3, stop: 3 }, Math.sign(f.vx) || 1, f.x, true);
+    if (f.state === 'air' && f.y <= 0) { f.y = 1; f.vy = 7; }
+    return;
   }
   if (f.y <= 0) {
     const v = f.vy; f.y = 0;
@@ -583,7 +651,6 @@ function stepLaunched(f, L, R) {
 /* ───── 飛行道具、補給 ───── */
 function stepShot(s) {
   s.age++; s.life--; s.x += s.vx;
-  if (s.kind === 'leaf' && s.age % 3 === 0) burst(s.x, s.y + 20, s.z, 1, ['#6fcf4a', '#a5e67a'], 2, { leaf: 1 });
   if (s.kind === 'fire' && s.age % 2 === 0) fx('dot', { x: s.x, y: s.y + 16 + rand(-6, 6), z: s.z, r: rand(4, 9), color: pick(['#ffb13b', '#ff6a2a', '#ffe08a']), life: 14, vx: -s.vx * .1, vy: .6 });
   if (s.x < G.cam - 80 || s.x > G.cam + VW + 80) { s.life = 0; return; }
   const h = G.hero;
@@ -595,7 +662,7 @@ function stepShot(s) {
     return;
   }
   for (const f of G.foes) if (!s.hits.has(f.id) && Math.abs(f.z - s.z) < .55 && Math.abs(f.x - s.x) < (f.w + s.w) / 2 && f.y < s.y + s.h && f.y + f.h > s.y) {
-    if (strike(f, s.kind === 'fire' ? { dmg: s.dmg, launch: [7, 7], power: 2, stop: 8 } : { dmg: s.dmg, kb: 5, power: 1, stop: 4 }, Math.sign(s.vx), s.x - Math.sign(s.vx) * 60)) { s.hits.add(f.id); if (s.kind === 'fire') s.life = 0; }
+    if (strike(f, { dmg: s.dmg, launch: [7, 7], power: 2, stop: 8 }, Math.sign(s.vx), s.x - Math.sign(s.vx) * 60)) { s.hits.add(f.id); s.life = 0; }
   }
 }
 function drop(f) {
