@@ -22,7 +22,7 @@ const MOVES = {
   al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
   al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
   ah: { dur: 34, act: [9, 15], box: [-15, 105, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 34, snd: 'swingBig', arc: [16, 30, 78, -1.1, 1.4] },
-  slide: { dur: 32, act: [4, 22], box: [0, 92, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, butt: 1, next: 22, dash: 9, snd: 'swingBig' },
+  slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
   roll: { dur: 42, act: [6, 34], box: [-50, 62, 0, 100], dmg: 6, launch: [7, 6], power: 2, rehit: 9, stop: 4, next: 38, dash: 8.6, snd: 'swingBig' },
   magic: { dur: 28, act: [99, 99], box: [0, 0, 0, 0], dmg: 0, next: 18, cost: 20, snd: 'leaf' },
   copter: { dur: 46, act: [3, 44], box: [-84, 84, -20, 125], dmg: 5, launch: [.6, 6], power: 1, air: 1, rehit: 7, stop: 2, next: 46, cost: 20, snd: 'leaf' },
@@ -339,7 +339,7 @@ function stepAttack(h, dir) {
   if (box && t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
     for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
-      if (m.butt && !h.hits.size) { h.squash = .9; Sound.play('boing'); fx('word', { s: '咚！', x: h.x + h.face * 30, y: 160, z: h.z, vy: .6, life: 34, color: '#ffd98a' }); }
+      if (m.kick && !h.hits.size) fx('word', { s: '飛踢！', x: h.x + h.face * 20, y: 165, z: h.z, vy: .6, life: 34, color: '#ffd98a' });
       h.hits.set(f.id, t);
     }
     for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, box, s)) {      // 把火球打回去
