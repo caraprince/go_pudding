@@ -282,12 +282,13 @@ function stepHero(h) {
     if (b === 'jump') { if (ground || h.jumps < 2) jump(h, dir); }
     else if (!ground && poking(I) && (!b || b === 'light')) startMove(h, 'pogo', dir);
     else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
-    else if (I.guard && ground) { setState(h, 'guard'); h.running = false; }
+    else if (I.guard) { setState(h, 'guard'); h.running = false; }
   } else if (h.state === 'guard') {
-    h.vx *= .7;
+    h.vx = ground ? h.vx * .7 : lerp(h.vx, dir * HERO.walk * .6, .08);      // 空中防禦時還會順著原本的方向飄
     if (dir && h.t > 6) h.face = dir;
     const b = h.buf?.a;
-    if (b === 'jump') jump(h, dir);
+    if (b === 'jump') { if (ground || h.jumps < 2) jump(h, dir); }
+    else if (!ground && b === 'light' && poking(I)) startMove(h, 'pogo', dir);
     else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
     else if (!I.guard && h.t > 8) setState(h, 'free');
   } else if (h.state === 'dodge') {
@@ -444,14 +445,15 @@ function hurtHero(dmg, dir, src, heavy) {
   if (h.inv > 0 || G.mode !== 'play' || ['down', 'getup', 'dead', 'air'].includes(h.state)) return false;
   if (h.state === 'guard') {                      // 前後都擋得住，擋的時候轉向打過來的那一邊
     h.face = -dir;
+    if (h.y > 0) h.vy = Math.max(h.vy, 3);        // 空中擋下時稍微頂起來
     did('guard');
     if (h.t <= 11) {                              // 剛按下就被打到：彈開
       G.stop = 12; h.mp = Math.min(100, h.mp + 14); h.inv = 24; Sound.play('parry'); Input.rumble(90, .6);
-      hitFx(h.x + h.face * 50, 60, h.z, true, '#a8f0ff'); fx('word', { s: '完美防禦！', x: h.x, y: 130, z: h.z, vy: .7, life: 46, color: '#a8f0ff' });
+      hitFx(h.x + h.face * 50, h.y + 60, h.z, true, '#a8f0ff'); fx('word', { s: '完美防禦！', x: h.x, y: h.y + 130, z: h.z, vy: .7, life: 46, color: '#a8f0ff' });
       if (src?.d) makeDizzy(src);
       return 'parry';
     }
-    h.vx = dir * (heavy ? 9 : 5); h.hp = Math.max(1, h.hp - Math.ceil(dmg * .1)); h.inv = 8; G.stop = 4; Sound.play('clang'); burst(h.x + h.face * 46, 60, h.z, 6, ['#fff', '#a8f0ff'], 5);
+    h.vx = dir * (heavy ? 9 : 5); h.hp = Math.max(1, h.hp - Math.ceil(dmg * .1)); h.inv = 8; G.stop = 4; Sound.play('clang'); burst(h.x + h.face * 46, h.y + 60, h.z, 6, ['#fff', '#a8f0ff'], 5);
     return 'guard';
   }
   if (h.hop) h.hop.h = h.hopY = 0;
