@@ -44,8 +44,8 @@ function zigPoint(h, i) {                         // 路線上第 i 個點的位
   const k = laneScale(h.z), [L, R] = bounds(), xs = ZIG.path.map(p => p[0] * h.dir0 * k), base = clamp(h.x0, L - Math.min(...xs), R - Math.max(...xs));
   return [base + xs[i], ZIG.path[i][1]];
 }
-// 蒜影無閃：run 開始橫衝（v 多快），碰到第一個敵人就跳到 gone 消失，from 起每 every 格一刀，hit 是第 cuts 刀，同時現身；一路都沒碰到人就跳到 miss 收招，還一半能量
-const UNSEEN = { run: 14, v: 34, reach: 30, gone: 20, from: 26, every: 2, cuts: 36, hit: 106, miss: 120, back: 50 };
+// 蒜影無閃：run 開始橫衝（v 多快），碰到第一個敵人就跳到 gone 消失，from 起每 every 格一刀，hit 是第 cuts 刀，同時現身；一路都沒碰到人就跳到 miss 收招，還一半能量。同一條線上離目標 near 以內的敵人也會被切到，兩刀中一刀
+const UNSEEN = { run: 14, v: 34, reach: 30, gone: 20, from: 26, every: 2, cuts: 36, hit: 106, miss: 120, back: 50, near: 190 };
 const HASTE = { every: 10, step: .05, max: 3 };                          // 越打越快：每幾下加快多少，最多加幾次
 const DODGED = { window: 10, slow: 30, mp: 10 };                         // 完美閃躲：閃開後幾格內被打到才算、周圍慢多久、回多少能量
 const BACKSTAB = 1.5;
@@ -301,6 +301,22 @@ function gAirDash(h, dir) {
 }
 const gFoes = (h, reach, lanes = .55) => G.foes.filter(f => f.hp > 0 && !(f.state === 'enter' && f.t < 0) && Math.abs(f.z - h.z) < lanes && Math.abs(f.x - h.x) < reach * laneScale(h.z) + f.w / 2);
 function gPass(h, x0, x1) { for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && (f.x - x0) * (f.x - x1) < 0) f.lost = 20; }      // 從身上穿過去之後，敵人要愣一下才會轉身
+/* 蒜影無閃：held 是被定住的敵人，第一個是碰到的目標，其他是旁邊被刀光掃到的 */
+function gHold(h, f) {
+  if (busy(f)) { setState(f, 'recover'); f.windup = 0; } else if (f.y <= 0 && !f.d.armor && f.state !== 'dizzy') { setState(f, 'hurt'); f.stun = 30; }
+  f.atk = null; f.hop = null; f.hopY = 0; h.held.push({ f, x: f.x, y: f.y, z: h.lane });      // 換線跳到一半的也直接定在這條線上
+}
+function gHoldNear(h, k) {
+  for (const f of G.foes) if (f.hp > 0 && !['dead', 'swirl'].includes(f.state) && !(f.state === 'enter' && f.t < 0) && !h.held.some(o => o.f === f) && Math.abs(f.z - h.pz) < .55 && Math.abs(f.x - h.px) < UNSEEN.near * k && Math.abs(f.y - h.py) < 120) gHold(h, f);
+}
+function gCutHeld(h, m, side, all) {              // 砍一刀。旁邊的敵人不算進連擊數，目標受的傷害才不會因為人多而變少；最後一刀之前都不會倒，36 刀才砍得完
+  const last = m.launch;
+  h.held.forEach((o, i) => {
+    if (i && !all) return; const { f } = o, j = f.juggle, c = G.combo, b = G.stat.best; if (f.state === 'getup') setState(f, 'hurt');
+    if (!last) f.hp += 1e4; strike(f, m, side(o), h.px, true); if (!last) { f.hp = Math.max(1, f.hp - 1e4); f.juggle = j; }
+    if (i) { G.combo = c; G.stat.best = b; }
+  });
+}
 function gAttack(h, m, dir) {                     // 出招中的每一步，在共用的判定之前。回傳 true 表示水平速度由這裡決定
   const t = h.t, k = laneScale(h.z), [a, b] = m.act;
   switch (h.move) {
@@ -407,9 +423,9 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
         gGhost(h, h.x, .5, 12);
         if (f) {
           h.dashing = false; h.t = gone; h.prey = f; h.x = clamp(f.x - d * (reach * k + f.w / 2), L, R); h.px = f.x; h.py = f.y; h.pz = f.z;
-          if (busy(f)) { setState(f, 'recover'); f.windup = 0; } else if (f.y <= 0 && !f.d.armor && f.state !== 'dizzy') { setState(f, 'hurt'); f.stun = 30; }
-          f.atk = null; let a = rand(0, PI);
-          h.cuts = Array.from({ length: cuts }, (_, i) => { a += rand(.55, PI - .55); return i === cuts - 1 ? { a: -d * .42, x: 0, y: 0, r: 420, w: 19 } : { a: a % PI, x: rand(-34, 34), y: rand(-38, 38), r: rand(105, 215), w: rand(7, 12) }; });
+          h.held = []; gHold(h, f); gHoldNear(h, k);
+          const off = h.held.map(o => (o.x - h.px) / k), lo = Math.min(...off) - 34, hi = Math.max(...off) + 34; let a = rand(0, PI);      // 切到旁邊敵人的刀，位置散到他們身上
+          h.cuts = Array.from({ length: cuts }, (_, i) => { a += rand(.55, PI - .55); return i === cuts - 1 ? { a: -d * .42, x: 0, y: 0, r: 420, w: 19 } : { a: a % PI, x: i % 2 ? rand(lo, hi) : rand(-34, 34), y: rand(-38, 38), r: rand(105, 215), w: rand(7, 12) }; });
           fx('ring', { x: h.x, y: 46, z: h.z, r: 70, life: 14, color: '#d9f59a' }); burst(h.x, 50, h.z, 10, gGreen, 6); Sound.play('blink');
           gWord(h, '蒜影無閃！', 265, { x: f.x, vy: .15, life: 70, size: 50 });
         } else if (h.x = x, x === (d > 0 ? R : L)) { h.dashing = false; h.t = miss; h.mp = Math.min(100, h.mp + back); }
@@ -420,20 +436,21 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       const n = (t - from) / every, end = t === hit;
       if (end) {                                 // 第 36 刀：角色在敵人另一側現身，敵人往反方向飛出去。那一側沒位置就留在原來這側
         const [L, R] = bounds(), far = h.px + h.dir0 * 130 * k, side = far > L && far < R ? h.dir0 : -h.dir0;
-        h.x = clamp(h.px + side * 130 * k, L, R); h.face = side; if (f.state === 'getup') setState(f, 'hurt');
-        strike(f, m.end, -side, h.px, true); f.flash = 8;
+        h.x = clamp(h.px + side * 130 * k, L, R); h.face = side;
+        gCutHeld(h, m.end, o => o.f === f ? -side : Math.sign(o.x - h.px) || -side, true);
         G.flash = 6; shake(20); Sound.play('slam'); Sound.play('swingBig'); Input.rumble(400, 1); burst(h.px, h.py + f.h / 2, h.z, 22, gGreen, 13);
         fx('star', { x: h.px, y: h.py + f.h / 2, z: h.z, r: 120, life: 18, color: '#d9f59a', rot: 0 }); fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 20 });
         return true;
       }
-      if (busy(f)) { setState(f, 'recover'); f.atk = null; f.windup = 0; }
+      gHoldNear(h, k);
       if (n >= 0 && n < cuts - 1 && Number.isInteger(n)) {
-        if (f.state === 'getup') setState(f, 'hurt');
-        const j = f.juggle; f.hp += 1e4; strike(f, m, h.dir0, h.px, true); f.hp = Math.max(1, f.hp - 1e4); f.juggle = j;      // 最後一刀之前不會倒，36 刀才砍得完
-        f.flash = n % 4 ? 0 : 3; if (n % 2 === 0) Sound.play('swing'); if (n % 6 === 0) shake(5);
+        gCutHeld(h, m, () => h.dir0, n % 2 === 1); for (const o of h.held) o.f.flash = n % 4 === 1 ? 3 : 0;
+        if (n % 2 === 0) Sound.play('swing'); if (n % 6 === 0) shake(5);
       }
-      if (f.state === 'hurt') f.stun = f.t + 20;
-      f.x = h.px + (t >= from ? rand(-3, 3) : 0); f.y = h.py; f.z = h.pz; f.lane = Math.round(h.pz); f.vx = 0; f.vy = h.py > 0 ? GRAV : 0;      // 定在原地
+      for (const { f: o, x, y, z } of h.held) {  // 定在原地
+        if (busy(o)) { setState(o, 'recover'); o.atk = null; o.windup = 0; } if (o.state === 'hurt') o.stun = o.t + 20;
+        o.x = x + (t >= from ? rand(-3, 3) : 0); o.y = y; o.z = z; o.lane = Math.round(z); o.vx = 0; o.vy = y > 0 ? GRAV : 0;
+      }
       return true;
     }
   }
