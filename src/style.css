@@ -2,6 +2,8 @@
    SPDX-License-Identifier: Apache-2.0 */
 html, body { margin: 0; height: 100%; background: #120a1c; overflow: hidden; overscroll-behavior: none; }
 body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: #e8d6e6; }
+/* iOS 26 的主畫面版會把頁面高度少算一截，頁面撐到整個螢幕高，系統才會給滿版（WebKit 301108） */
+@supports (-webkit-touch-callout: none) and (height: 100lvh) { @media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100lvh; } } }
 canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #load { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; }
 #turn { display: none; margin: 20px; font-size: 16px; }

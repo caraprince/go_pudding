@@ -3,7 +3,9 @@
 'use strict';
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d', { alpha: false });
 
+let viewW = 0, viewH = 0;
 function resize() {
+  viewW = innerWidth; viewH = innerHeight;
   const s = Math.min(innerWidth / W, innerHeight / H);
   canvas.style.width = W * s + 'px'; canvas.style.height = H * s + 'px';
   const k = clamp(s * (devicePixelRatio || 1), 1, 2.5);       // 太高解析度只會變慢，看不出差別
@@ -36,12 +38,18 @@ function render() {
     ctx.scale(2.5, 2.5); drawHero(ctx, G.hero); ctx.restore();
   } else { drawWorld(ctx); drawHud(ctx); if (!Menu.top) drawTouch(ctx); }
   Menu.draw(ctx);
+  // iOS 只把手把訊號交給有焦點的網頁，而且焦點只能靠手指點回來（剛打開、轉向後都可能沒有）
+  if (Device.ios && !document.hasFocus()) {
+    ctx.fillStyle = 'rgba(18,8,28,.88)'; rr(ctx, W / 2 - 190, 8, 380, 42, 21); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffcf5a'; ctx.stroke();
+    text(ctx, '用手把玩：先點一下畫面', W / 2, 30, 22, '#ffcf5a', { line: 4 });
+  }
 }
 
 let last = 0, acc = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   acc += Math.min(100, now - last); last = now;
+  if (innerWidth !== viewW || innerHeight !== viewH) resize();   // iPhone 從主畫面打開時，正確尺寸可能晚一步才到，而且不一定有 resize 事件
   Input.poll();
   let n = 0;
   while (acc >= 1000 / 60 - .5 && n++ < 5) { step(); acc = Math.max(0, acc - 1000 / 60); }
