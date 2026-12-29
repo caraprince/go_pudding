@@ -26,7 +26,7 @@ def put(html, mark, text):
     return html.replace(mark, text)
 
 
-sprites = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in (SRC / 'art/sprites/body.webp', SRC / 'art/sprites/leaves.webp')}
+sprites = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in (SRC / f'art/sprites/{n}.webp' for n in ('pudding', 'caramel', 'leaves'))}
 changelog = json.loads(read('changelog.json'))
 html = put(read('template.html'), '/*{{style.css}}*/', read('style.css'))
 html = put(html, '{{icon}}', sprites['leaves'])

@@ -50,6 +50,7 @@ function frame(now) {
 }
 
 loadImages().then(() => {
+  IMG.body = canvasOf(IMG.pudding, IMG.caramel);             // 平常不分開畫，省時間
   resize(); addEventListener('resize', resize);
   Input.init(canvas, toGame);
   Input.onPadLost = () => pause('手把斷線了，重新接上後按一下按鈕');

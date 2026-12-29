@@ -1,6 +1,6 @@
 # Copyright 2026 caraprince
 # SPDX-License-Identifier: Apache-2.0
-"""把 香菜布丁.png 拆成遊戲用的圖層：body（身體，無臉、無牌子、無手）、leaves（香菜）。
+"""把 香菜布丁.png 拆成遊戲用的圖層：caramel（頭部，焦糖）、pudding（身體，無臉、無牌子、無手）、leaves（香菜）。
 只有換主角圖時才需要重跑：python make_sprites.py（需要 Pillow 和 numpy）
 座標以原圖放大 4 倍為準。"""
 from pathlib import Path
@@ -68,21 +68,28 @@ ImageDraw.Draw(inner).polygon(line, fill=255)
 core = np.asarray(inner.filter(ImageFilter.MinFilter(33)).resize(src.size, Image.BOX)) > 250
 h1 = np.asarray(hole.resize(src.size, Image.BOX)) > 0
 rgb = np.asarray(src.convert('RGB')).astype(float)
+
+
+def fill_in(rgb, known):
+    """用擴散法把不知道顏色的地方補起來，回傳放大 4 倍的圖"""
+    val = np.where(known[..., None], rgb, 0)
+    wt = known.astype(float)
+    while (wt == 0).any():  # 先由外往內填滿
+        sv, sw = np.zeros_like(val), np.zeros_like(wt)
+        for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            sv += np.roll(val * wt[..., None], sh, ax)
+            sw += np.roll(wt, sh, ax)
+        new = (wt == 0) & (sw > 0)
+        val[new] = sv[new] / sw[new][:, None]
+        wt[new] = 1
+    for _ in range(1500):
+        avg = sum(np.roll(val, sh, ax) for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1))) / 4
+        val = np.where(known[..., None], val, avg)
+    return Image.fromarray(val.clip(0, 255).astype('uint8')).resize((W, H), Image.BICUBIC)
+
+
 known = core & ~h1
-val = np.where(known[..., None], rgb, 0)
-wt = known.astype(float)
-while (wt == 0).any():  # 先由外往內填滿
-    sv, sw = np.zeros_like(val), np.zeros_like(wt)
-    for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
-        sv += np.roll(val * wt[..., None], sh, ax)
-        sw += np.roll(wt, sh, ax)
-    new = (wt == 0) & (sw > 0)
-    val[new] = sv[new] / sw[new][:, None]
-    wt[new] = 1
-for _ in range(1500):
-    avg = sum(np.roll(val, sh, ax) for ax, sh in ((0, 1), (0, -1), (1, 1), (1, -1))) / 4
-    val = np.where(known[..., None], val, avg)
-fill = Image.fromarray(val.clip(0, 255).astype('uint8')).resize((W, H), Image.BICUBIC)
+fill = fill_in(rgb, known)
 body = big.convert('RGB')
 m = Image.fromarray(((~known) & (h1)).astype('uint8') * 255).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3))
 body.paste(fill, mask=m)
@@ -97,12 +104,46 @@ d.polygon(line, fill=255)
 stroke(d, line, 255)
 body.putalpha(alpha)
 
+# 把身體拆成焦糖和布丁兩層。edge 是焦糖下緣，單位是 sprites 的像素，左右兩端伸到外框外面
+edge = spline([(18, 212), (38, 214), (46, 216), (56, 208), (60, 190), (66, 178), (74, 184), (84, 191), (95, 192), (106, 187), (116, 174), (128, 164),
+               (150, 157), (168, 160), (180, 167), (192, 182), (207, 195), (225, 202), (243, 200), (258, 190), (272, 174), (284, 166), (300, 160),
+               (320, 157), (340, 162), (354, 173), (364, 192), (374, 209), (380, 224), (383, 235), (391, 241), (402, 238), (410, 226), (407, 200),
+               (403, 165), (406, 150), (414, 146), (432, 148)])
+edge = [(140 + x * 2, 250 + y * 2) for x, y in edge]
+cut = Image.new('L', (W, H), 0)
+ImageDraw.Draw(cut).polygon([(0, 0), (0, edge[0][1]), *edge, (W, edge[-1][1]), (W, 0)], fill=255)
+caramel = body.copy()
+ImageDraw.Draw(caramel).line([q for q in edge if 224 < q[0] < 964], fill=(70, 18, 18, 255), width=7, joint='curve')
+caramel.putalpha(Image.fromarray(np.minimum(np.asarray(cut.filter(ImageFilter.GaussianBlur(1.5))), np.asarray(alpha))))
+
+# 布丁：焦糖底下的部分用布丁的顏色補滿，頂端比原本低一點、圓一點，焦糖甩開時才看得到
+under = cut.filter(ImageFilter.MaxFilter(25))
+d = ImageDraw.Draw(under)
+d.rectangle((0, 0, W, 620), fill=255)            # 眉毛留下的痕跡和焦糖的影子一起蓋掉
+for x, y, r in ((236, 684, 44), (922, 730, 56)):
+    d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+under = np.asarray(under.resize(src.size, Image.BOX)) > 0
+smooth = fill_in(np.asarray(body.convert('RGB').resize(src.size, Image.BOX)).astype(float), core & ~under)
+pudding = body.convert('RGB')
+pudding.paste(smooth, mask=Image.fromarray(under.astype('uint8') * 255).resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(4)))
+low = [q for q in line if q[1] > 640]
+low = sorted((q for q in low if q[0] < 606), key=lambda q: -q[1]), sorted((q for q in low if q[0] >= 606), key=lambda q: q[1])
+top = spline([low[0][-1], (222, 575), (258, 494), (330, 428), (450, 388), (605, 376), (760, 388), (880, 428), (952, 494), (988, 575), low[1][0]])
+shape = low[0] + top + low[1]
+d = ImageDraw.Draw(pudding)
+stroke(d, shape, (8, 6, 16))
+alpha = Image.new('L', (W, H), 0)
+d = ImageDraw.Draw(alpha)
+d.polygon(shape, fill=255)
+stroke(d, shape, 255)
+pudding.putalpha(alpha)
+
 leaves = big.copy()
 leaves.putalpha(Image.fromarray(np.minimum(np.asarray(leaf), np.asarray(big.getchannel('A')))))
 
 out = here / 'sprites'
 out.mkdir(exist_ok=True)
-for name, im, crop in (('body', body, (140, 250, 1080, 1130)), ('leaves', leaves, (370, 30, 850, 400))):
+for name, im, crop in (('caramel', caramel, (140, 250, 1080, 1130)), ('pudding', pudding, (140, 250, 1080, 1130)), ('leaves', leaves, (370, 30, 850, 400))):
     im = im.crop(crop)
     im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(out / f'{name}.webp', quality=92, method=6)
     print(name, im.width // 2, im.height // 2, (out / f'{name}.webp').stat().st_size)
