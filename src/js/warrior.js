@@ -20,16 +20,18 @@ Object.assign(MOVES, {
   air1: { dur: 18, act: [4, 8], box: [-10, 112, -45, 110], dmg: 8, air: 1, stop: 5, next: 9, snd: 'swing', trail: 1 },
   air2: { dur: 26, act: [7, 12], box: [-10, 122, -65, 125], dmg: 12, launch: [3, -10], power: 2, air: 1, stop: 9, next: 22, snd: 'swingBig', trail: 1 },
   drop: { dur: 56, act: [16, 28], box: null, dmg: 20, launch: [5, 8], power: 2, stop: 9, next: 46, snd: 'swing' },
-  rush: { dur: 72, act: [16, 48], box: [0, 118, 0, 120], dmg: 6, kb: 8, power: 1, armor: [0, 50], tough: 1, rehit: 11, stop: 2, next: 62, cost: 50, carry: 1, snd: 'ult', end: { dmg: 22, launch: [11, 9], power: 3, bowl: 1, stop: 10 } },
+  rush: { dur: 72, act: [16, 48], box: [0, 138, 0, 110], dmg: 6, kb: 8, power: 1, armor: [0, 50], tough: 1, rehit: 11, stop: 2, next: 62, cost: 50, carry: 1, snd: 'ult', end: { dmg: 22, launch: [11, 9], power: 3, bowl: 1, stop: 10 } },
   upper: { dur: 70, act: [17, 22], box: [-5, 122, 0, 190], dmg: 20, kb: 1, power: 2, armor: [0, 24], tough: 1, stop: 5, next: 54, cost: 50, snd: 'swingBig', trail: 1 },
   giant: { dur: 126, act: [999, 999], box: null, dmg: 0, next: 116, cost: 100, snd: 'ult' }
 });
-const W_COMMANDS = [['giant', 'BFDU'], ['rush', 'BDF'], ['upper', 'DU']];
+const W_COMMANDS = [['giant', 'UDBF'], ['rush', 'FF'], ['upper', 'DU']];
 const HAMMER = { full: 44, quick: 8, dmg: [18, 32] };                    // 按住幾格蓄滿、最少蓄幾格；沒蓄力和蓄滿的傷害
 const DISC = { far: 200, out: 15, dmg: 10 };                             // 飛盤最遠飛多遠（約兩個身長）、飛幾格折返
 const WAVE = { from: 70, far: 270, go: 30, fade: 12, w: 130, h: 175, dmg: 40 };      // 衝擊波離身體多遠出現、往前推多遠、推幾格、幾格消失、判定的寬和高
 const GIANT = { go: 18, hit: 66, up: 88, far: 390, high: 390, spin: 7, r: 300, dmg: 160, fade: 50 };      // 第幾格起飛、落地、翻身站起來，飛多遠多高，陀螺自轉幾圈，爆炸半徑（三條線都算）、傷害、爆炸維持幾格
-// 陀螺自轉的角度：繞著頭到底部的長軸轉，落地後慢慢停下來
+// 皮蛋突進的自轉：橫躺著像鑽頭一樣轉，衝完站起來時停下
+const RUSH = { go: 12, hit: 48, up: 60 }, rushSpin = t => t <= RUSH.go || t >= RUSH.up ? 0 : TURN * (t < RUSH.hit ? 6 * (t - RUSH.go) / (RUSH.hit - RUSH.go) : 6 + easeOut((t - RUSH.hit) / (RUSH.up - RUSH.hit)));
+// 千年皮蛋的自轉：繞著頭到底部的長軸轉，落地後慢慢停下來
 const topSpin = t => { const { go, hit, up, spin } = GIANT; return t <= go || t >= up ? 0 : TURN * (t < hit ? spin * ((t - go) / (hit - go)) ** 1.15 : spin + 2 * easeOut((t - hit) / (up - hit))); };
 
 /* ───── 表情 ───── */
@@ -73,7 +75,7 @@ const W_ANIM = {
   air1: [[0, { br: -.12, hr: -.6, lr: 1.6 }], [4, { br: .15, bend: .22, hr: .95, hl: 1.6, hx: 14, hw: .88, lr: PI, ls: 1.1 }], [9, { br: .15, bend: .28, hr: 1.4, hl: 1.45, hx: 14, hw: .9, lr: PI, ls: 1.08 }], [18, { lr: PI }]],
   air2: [[0, { br: 0, hr: -.2, lr: PI }], [5, { br: -.3, bend: -.18, st: 1.1, hr: -.8, hl: 1.6, hw: .9, lr: PI, ls: 1.15 }], [8, { br: .3, bend: .35, hr: 1.2, hl: 1.9, hx: 14, hw: .86, lr: PI, ls: 1.25 }], [11, { br: .5, bend: .45, hr: 1.75, hl: 1.7, hx: 16, hw: .88, lr: PI, ls: 1.25 }], [16, { br: .4, bend: .3, hr: 1.3, hl: 1.3, hx: 10, lr: PI }], [26, { lr: TURN }]],
   drop: [[0, {}], [6, { br: -.35, qy: .86, qx: 1.1, lr: 1.2 }], [13, { br: PI, qy: .86, qx: 1.1, lr: PI, ls: 1.1 }], [17, { br: PI, qy: 1.22, qx: .88, lr: PI, ls: 1.25 }], [22, { br: PI, qy: 1.24, qx: .88, lr: PI, ls: 1.3 }], [24, { br: PI, qy: .66, qx: 1.26, lr: PI, ls: 1.3 }], [30, { br: PI, qy: .82, qx: 1.14, lr: PI, ls: 1.2 }], [38, { br: 5.2, qy: 1.05, lr: 4.6 }], [46, { br: TURN, qy: .82, qx: 1.14, lr: TURN }], [51, { br: TURN, qy: 1.06, lr: TURN }], [56, { br: TURN, lr: TURN }]],
-  rush: [[0, {}], [12, { qy: .72, qx: 1.2, bend: -.2, hr: -.7, lr: 1.6 }], [16, { br: .12, bend: .34, hr: 1.05, hl: 1.45, hx: 14, hw: .95, lr: PI, ls: 1.5 }], [46, { br: .14, bend: .36, hr: 1.1, hl: 1.5, hx: 15, hw: .95, lr: PI, ls: 1.6 }], [54, { br: -.14, qy: .84, qx: 1.14, hr: -.35, lr: 5 }], [62, { qy: 1.06, hr: .12, lr: TURN + .2 }], [72, { lr: TURN }]],
+  rush: [[0, {}], [8, { qy: .66, qx: 1.24, br: -.22, lr: 1.2 }], [12, { qy: .8, qx: 1.1, br: .2, lr: 2.4 }], [16, { br: PI / 2, qy: 1.16, qx: .9, lr: PI, ls: 1.4 }], [48, { br: PI / 2, qy: 1.18, qx: .89, lr: PI, ls: 1.5 }], [58, { br: -.16, qy: .84, qx: 1.14, lr: 5.2 }], [65, { qy: 1.06, lr: TURN + .15 }], [72, { lr: TURN }]],
   upper: [[0, {}], [7, { bend: .34, hr: 1.2, hl: 1.1, hx: 10, qy: .78, qx: 1.16, lr: 1.8 }], [14, { bend: .5, hr: 1.95, hl: 1.3, hx: 12, hy: 6, hw: .92, qy: .68, qx: 1.24, lr: PI, ls: 1.15 }], [17, { bend: .42, hr: 1.5, hl: 1.75, hx: 18, hw: .88, qy: .95, lr: PI, ls: 1.3 }], [19, { bend: .14, st: 1.2, hr: .55, hl: 2.05, hx: 10, hy: -6, hw: .85, qy: 1.1, qx: .94, lr: PI, ls: 1.4 }], [22, { bend: -.12, st: 1.28, hr: -.3, hl: 2.1, hy: -10, hw: .85, qy: 1.14, qx: .92, lr: PI, ls: 1.4 }], [34, { bend: -.14, st: 1.16, hr: -.36, hl: 1.75, hy: -6, hw: .88, lr: PI, ls: 1.3 }], [40, { qy: .74, qx: 1.2, hr: -.1, lr: 4 }], [50, { qy: 1.08, qx: .96, hr: .1, lr: TURN + .2 }], [58, { qy: .97, lr: TURN }], [70, { lr: TURN }]],
   giant: [[0, {}], [13, { qy: .56, qx: 1.36, ls: 1.1 }], [18, { qy: 1.3, qx: .84, hl: 1.2, ls: 1.2 }], [25, { br: .3, qy: 1.12, qx: .92, lr: PI, ls: 1.25 }], [60, { br: 2.8, qy: 1.12, qx: .92, lr: PI, ls: 1.35 }], [66, { br: PI, qy: 1.2, qx: .88, lr: PI, ls: 1.45 }], [68, { br: PI, qy: .62, qx: 1.3, lr: PI, ls: 1.45 }], [76, { br: PI, qy: .88, qx: 1.1, lr: PI, ls: 1.35 }], [88, { br: PI, qy: .8, qx: 1.15, lr: PI, ls: 1.2 }], [97, { br: 5, qy: 1.05, lr: 4.6 }], [106, { br: TURN, qy: .8, qx: 1.15, lr: TURN }], [114, { br: TURN, qy: 1.07, qx: .97, lr: TURN }], [126, { br: TURN, lr: TURN }]]
 };
@@ -83,7 +85,8 @@ function wPose(e) {
   if (e.state === 'atk') {
     const get = t => keyframes(WPOSE, W_ANIM[e.move], t), lag = W_LAG[e.move] || 0; p = get(e.t);
     if (lag) { const h = get(e.t - lag / 2), q = get(e.t - lag); for (const k of ['hr', 'hx', 'hy', 'hl', 'hw']) p[k] = h[k]; for (const k of ['lr', 'ls']) p[k] = q[k]; }
-    p.turn = e.move === 'homer' ? p.spin : e.move === 'giant' ? topSpin(e.t) : 0;
+    p.turn = e.move === 'homer' ? p.spin : e.move === 'giant' ? topSpin(e.t) : e.move === 'rush' ? rushSpin(e.t) : 0;
+    if (e.move === 'rush' && p.turn) p.lr += .3 * Math.cos(p.turn) * clamp((RUSH.up - e.t) / 8, 0, 1);
     if (e.move === 'giant' && e.t > GIANT.go && e.t < GIANT.up) {
       const { go, hit, far, high } = GIANT, k = (e.t - go) / (hit - go);
       if (k < 1) p.br = lerp(p.br, Math.atan2(far, 34 + high * 4 * (1 - 2 * k)), Math.min(1, (e.t - go) / 4) * Math.min(1, (hit - e.t) / 4));      // 頭頂的皮蛋一路朝著前進的方向
@@ -148,8 +151,8 @@ const wLines = (g, x0, x1, ys, a = .8) => { g.lineCap = 'round'; ys.forEach((y, 
 const wBow = (g, x, y, r) => { g.save(); g.lineCap = 'round'; for (const [w, c] of [[11, 'rgba(255,170,60,.55)'], [5, '#ffe7b0']]) { g.beginPath(); g.ellipse(x - r * .55, y, r * .75, r, 0, -1.15, 1.15); g.lineWidth = w; g.strokeStyle = c; g.stroke(); } g.restore(); };
 // 陀螺的風圈：一圈圈套在身體的長軸上，後半圈畫在角色後面、前半圈畫在前面
 function topRings(g, e, back) {
-  const { go, hit, up } = GIANT, t = e.t; if (t <= go + 2 || t >= up) return;
-  const p = wPose(e), land = t >= hit, k = land ? 1 - (t - hit) / (up - hit) : Math.min(1, (t - go) / 8);
+  const { go, hit, up } = e.move === 'rush' ? RUSH : GIANT, t = e.t; if (t <= go + 2 || t >= up) return;
+  const p = wPose(e), k = t >= hit ? 1 - (t - hit) / (up - hit) : Math.min(1, (t - go) / 8);
   g.save(); g.translate(p.bx, p.by - 44); g.rotate(p.br); g.globalAlpha *= k; g.lineCap = 'round';
   for (const [y, r, o] of [[-58, 58, 0], [-22, 78, 2.1], [16, 74, 4.2], [50, 52, 1]]) {
     const a = p.turn * .9 + o, from = back ? PI : 0;
@@ -164,6 +167,7 @@ function wBack(g, e) {                            // 畫在角色後面
   const t = e.t;
   if (e.move === 'hammer' && t > 6 && t < 50) { const k = e.charge || 0; wGlow(g, -8, -52, 60 + 48 * k, .25 + .5 * k); }
   if (e.move === 'ram' && t > 6 && t < 26) wLines(g, -130, -34, [-78, -58, -38, -18]);
+  if (e.move === 'rush') topRings(g, e, 1);
   if (e.move === 'rush') { if (t < 16) wGlow(g, 0, -46, 88, .5); else if (t < 50) wLines(g, -270, -30, [-94, -76, -58, -40, -22, -6], .9); }
   if (e.move === 'upper' && t < 17) wGlow(g, 40, -30, 84, .55 * t / 17);
   if (e.move === 'giant' && t < GIANT.go) wGlow(g, 0, -46, 96, .6 * t / GIANT.go);
@@ -172,9 +176,9 @@ function wBack(g, e) {                            // 畫在角色後面
   if (fall) { g.save(); g.rotate(-PI / 2); wLines(g, 260, 80, [-34, -14, 10, 32]); g.restore(); }
 }
 function wFront(g, e) {
-  if (e.move === 'giant') topRings(g, e, 0);
+  if (e.move === 'giant' || e.move === 'rush') topRings(g, e, 0);
   if (e.move === 'ram' && e.t > 6 && e.t < 26) wBow(g, 66, -48, 58);
-  if (e.move === 'rush' && e.t > 16 && e.t < 50) wBow(g, 100, -58, 74);
+  if (e.move === 'rush' && e.t > 16 && e.t < 50) wBow(g, 138, -46, 62);
 }
 // 松花結晶：從地面往上長的羽狀結晶
 let pineImg = null;                                                       // 松枝結晶先畫好一張，之後縮放貼上，手機才不會變慢
@@ -289,11 +293,11 @@ function wAttack(h, m) {                          // 每一步，在共用的判
   }
   if (m.carry && t > m.act[0] && t <= m.act[1]) {      // 撞到的敵人頂在前面一起走，最後撞飛
     const end = t === m.act[1];
-    for (const f of G.foes) if (h.hits.has(f.id) && f.hp > 0 && wNear(h, f, 150)) {
+    for (const f of G.foes) if (h.hits.has(f.id) && f.hp > 0 && wNear(h, f, h.move === 'rush' ? 180 : 150)) {
       if (end && h.move === 'rush') { strike(f, m.end, h.face, h.x); continue; }
       if (f.d.armor && f.state !== 'dizzy' || ['air', 'down', 'getup'].includes(f.state)) continue;
       if (end) { launch(f, h.face * 6, 7); continue; }
-      f.x += (h.x + h.face * 74 * laneScale(h.z) - f.x) * .5; f.vx = h.vx; if (f.state === 'hurt') f.stun = f.t + 14;
+      f.x += (h.x + h.face * (h.move === 'rush' ? 112 : 74) * laneScale(h.z) - f.x) * .5; f.vx = h.vx; if (f.state === 'hurt') f.stun = f.t + 14;
     }
   }
   if (h.move === 'upper') {

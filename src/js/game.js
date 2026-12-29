@@ -36,6 +36,7 @@ const MOVES = {
 // 方向指令：依序推完方向再按魔法普攻。F 前、B 後、D 下、U 上，最後推的左右方向就是「前」。長的排前面
 const COMMANDS = [['storm', 'BFDU'], ['twister', 'BDF'], ['tornado', 'DU']];
 const COMMAND = { gap: 30, last: 22, extra: 2 };          // 每個方向之間、最後一個方向到魔法普攻最多幾格；中間可以多滑到幾個方向
+const DOUBLE = { hold: 14, gap: 13, last: 20 };              // 前前：第一下最多按住幾格、放開到再按最多幾格、第二下按下到重攻擊最多幾格
 // 香菜龍捲風：r 地面範圍的半徑（deep 是透視壓扁的比例），lanes 前後打到幾條線遠，rise 捲上天花幾格
 const TORNADO = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 5, fall: 38, lanes: 1 };
 const tornadoR = y => 40 + 400 * Math.exp(-Math.max(0, y) / 170);      // 龍捲風在高度 y 的半徑：貼地最寬，往上照指數曲線收窄
@@ -208,7 +209,7 @@ function readHero(h) {
   const P = Input.pressed;
   if (G.mode !== 'play') return;
   const log = h.dirs, now = G.time;
-  for (const d of Object.keys(P)) if (['left', 'right', 'up', 'down'].includes(d)) log.push({ d, t: now });
+  for (const d of Object.keys(P)) if (['left', 'right', 'up', 'down'].includes(d)) log.push({ d, p: now, t: now });      // p 是按下、t 是放開的時間
   if (log.length > 8) log.splice(0, log.length - 8);
   if (log.length && Input.held[log.at(-1).d]) log.at(-1).t = now;      // 按住不放的方向，從放開才開始算時間
   for (const a of ['light', 'heavy', 'jump', 'magic']) if (P[a]) h.buf = { a, t: 11 };
@@ -224,10 +225,14 @@ function readHero(h) {
 
 // 從最後一個方向往回比對。指令有重疊時選能量夠用的那一招，都不夠就選最長的
 function readCommand(log, now, mp) {
-  let first = null;
+  let first = null; const side = d => d === 'right' ? 1 : d === 'left' ? -1 : 0;
   for (const [move, seq] of G.hero.who === 'egg' ? W_COMMANDS : COMMANDS) {
+    if (seq === 'FF') {      // 前前：第一下要點放，馬上再點一下、馬上按重攻擊，平常走路出招才不會誤觸。能量不夠就當一般重攻擊
+      const [a, b] = log.slice(-2), { hold, gap, last } = DOUBLE;
+      if (b && a.d === b.d && side(b.d) && a.t - a.p <= hold && b.p - a.t <= gap && now - b.p <= last && mp >= MOVES[move].cost) return { move, face: side(b.d) };
+      continue;
+    }
     let i = log.length - 1, t = now, gap = COMMAND.last, extra = 0, face = 0, k = seq.length - 1;
-    const side = d => d === 'right' ? 1 : d === 'left' ? -1 : 0;
     for (; i >= 0 && k >= 0; i--) {
       const { d, t: at } = log[i], s = side(d), c = seq[k];
       if (t - at > gap) break;
