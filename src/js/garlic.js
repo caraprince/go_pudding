@@ -27,9 +27,9 @@ Object.assign(MOVES, {
   adash: { dur: 22, act: [3, 15], box: null, dmg: 0, next: 9, snd: 'slide' },
   cut: { dur: 62, act: [14, 28], box: null, dmg: 40, launch: [3, 10], power: 3, stop: 12, next: 54, cost: 50, snd: 'ult' },
   zig: { dur: 88, act: [14, 63], box: null, dmg: 7, kb: .5, power: 1, stop: 2, next: 82, cost: 50, snd: 'ult', end: { dmg: 17, launch: [4, 9], power: 3, stop: 11 } },
-  clone: { dur: 132, act: [22, 104], box: null, dmg: 5, power: 1, next: 124, cost: 100, snd: 'ult', end: { dmg: 60, launch: [11, 12], power: 3, stop: 14 } }
+  unseen: { dur: 142, act: [14, 104], box: null, dmg: 3.6, kb: 0, power: 1, stop: 0, next: 132, cost: 100, snd: 'ult', end: { dmg: 3.6, launch: [11, 12], power: 3, stop: 14 } }
 });
-const G_COMMANDS = [['clone', 'UDBF'], ['cut', 'FF'], ['zig', 'DU']];
+const G_COMMANDS = [['unseen', 'UDBF'], ['cut', 'FF'], ['zig', 'DU']];
 const DART = { max: 5, from: 46, y: 46, far: 235, v: 15 };              // 飛鏢最多幾發、從哪裡射出、飛多遠（約三個身長）、多快
 const dodgeFar = v => { let x = 0; for (let t = 0; t < 40; t++) x += v *= t > HERO.dodgeT ? .65 : t > 9 ? .86 : .97; return x; };      // 初速 v 的閃躲會滑多遠，照 stepHero 的減速算
 const BLINK = { far: 2 * dodgeFar(SWIFT.dodge), at: 9 };                // 蒜影步移動多遠（閃躲的兩倍，會跟著閃躲一起變）、第幾格換位置
@@ -44,8 +44,8 @@ function zigPoint(h, i) {                         // 路線上第 i 個點的位
   const k = laneScale(h.z), [L, R] = bounds(), xs = ZIG.path.map(p => p[0] * h.dir0 * k), base = clamp(h.x0, L - Math.min(...xs), R - Math.max(...xs));
   return [base + xs[i], ZIG.path[i][1]];
 }
-const CLONE = { ahead: 300, r: 330, from: 24, dash: 90, hit: 97, out: 104, tick: 5, hits: 12 };      // 分身圍住前方多遠、範圍半徑、幾格開始繞、開始往中心衝、最後一擊、現身
-const ringR = t => lerp(270, 88, smooth((t - 26) / 62)), ringA = t => TURN * 2.6 * clamp((t - 22) / 66, 0, 1) ** 1.7, cloneRun = t => 1.05 * clamp((t - 94) / 20, -.35, .5);
+// 蒜影無閃：run 開始橫衝（v 多快），碰到第一個敵人就跳到 gone 消失，from 起每 every 格一刀，hit 是第 cuts 刀，同時現身；一路都沒碰到人就跳到 miss 收招，還一半能量
+const UNSEEN = { run: 14, v: 34, reach: 30, gone: 20, from: 26, every: 2, cuts: 36, hit: 106, miss: 120, back: 50 };
 const HASTE = { every: 10, step: .05, max: 3 };                          // 越打越快：每幾下加快多少，最多加幾次
 const DODGED = { window: 10, slow: 30, mp: 10 };                         // 完美閃躲：閃開後幾格內被打到才算、周圍慢多久、回多少能量
 const BACKSTAB = 1.5;
@@ -71,7 +71,7 @@ const G_ANIM = {
   adash: [[0, { qy: .8, qx: 1.14 }], [3, { br: 1.3, qy: 1.12, qx: .9, fa: -2.35, fl: 2.1, fw: .62 }], [6, { br: 1.42, qy: 1.3, qx: .8, fa: -2.35, fl: 2.1, fw: .62 }], [13, { br: 1.42, qy: 1.26, qx: .82, fa: -2.35, fl: 2.1, fw: .62 }], [17, { br: .2, qy: .92, qx: 1.08, hr: -.3 }], [22, {}]],
   cut: [[0, {}], [8, { qy: .66, qx: 1.24, hr: -.2, bend: -.1 }], [13, { qy: .7, qx: 1.2, br: .15, hr: .2 }], [15, { bend: .4, hr: 1.5, hl: 1.55, hx: 12, hw: .9, qy: .7, qx: 1.26, fa: -.5, fl: 2, fw: .55 }], [24, { bend: .32, hr: 1.15, hl: 1.25, hx: 9, qy: .72, qx: 1.22, fa: -.6, fl: 1.4, fw: .7 }], [40, { bend: .3, hr: 1.1, hl: 1.2, hx: 8, qy: .74, qx: 1.2, fa: -.6, fl: 1.2 }], [50, { bend: -.05, hr: -.15, qy: 1.05, qx: .96 }], [62, {}]],
   zig: [[0, {}], [9, { qy: .62, qx: 1.28 }], [13, { qy: .74, qx: 1.18 }], [14, { br: 1, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [62, { br: PI, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [64, { br: PI, qy: .72, qx: 1.22, fa: -1.6, fl: 1.4, by: -14 }], [69, { br: 5.3, qy: .9, qx: 1.08, by: -30 }], [74, { br: TURN, qy: .8, qx: 1.16 }], [80, { br: TURN, qy: 1.06, qx: .97 }], [88, { br: TURN }]],
-  clone: [[0, {}], [14, { qy: .7, qx: 1.2 }], [20, { qy: 1.16, qx: .88 }], [26, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [88, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [93, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [104, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [110, { bend: .3, hr: 1, qy: .76, qx: 1.18 }], [122, { hr: -.1 }], [132, {}]]
+  unseen: [[0, {}], [9, { qy: .64, qx: 1.26, hr: -.2 }], [13, { qy: .74, qx: 1.18, br: .3 }], [14, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [20, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [105, { bend: .36, hr: 1.3, hl: 1.4, hx: 11, hw: .92, qy: .68, qx: 1.28, fa: -.5, fl: 1.8, fw: .6 }], [122, { bend: .3, hr: 1.1, hl: 1.2, hx: 8, qy: .74, qx: 1.2, fa: -.6, fl: 1.2 }], [132, { bend: -.05, hr: -.15, qy: 1.05, qx: .96 }], [142, {}]]
 };
 G_ANIM.a3 = G_ANIM.a1;
 const G_LAG = { s1: 1, s2: 1, s3: 1, s4: .6, s5: .3, rise: 1, dart: .8, a1: .8, a2: .8, a3: .8 };
@@ -94,7 +94,7 @@ const G_FACE = {
   s1: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s2: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s3: [[0, 'cut'], [13, 'calm']], s4: [[0, 'aim'], [5, 'wild'], [14, 'calm']], s5: [[0, 'aim'], [6, 'wild'], [18, 'wink']],
   rise: [[0, 'aim'], [6, 'up'], [26, 'calm']], whirl: [[0, 'aim'], [8, 'spin'], [36, 'wink']], dart: [[0, 'aim'], [5, 'cut'], [11, 'calm']], slip: [[0, 'aim'], [21, 'wink']], blink: [[0, 'aim'], [4, 'shut'], [12, 'calm'], [16, 'wink']],
   a1: [[0, 'cut']], a2: [[0, 'cut']], a3: [[0, 'cut']], a4: [[0, 'aim'], [5, 'spin'], [17, 'calm']], dive: [[0, 'aim'], [7, 'spin'], [26, 'aim'], [32, 'wink']], adash: [[0, 'aim'], [3, 'cut'], [17, 'calm']],
-  cut: [[0, 'shut'], [12, 'cut'], [19, 'shut'], [44, 'wink']], zig: [[0, 'shut'], [12, 'cut'], [52, 'down'], [60, 'wild'], [66, 'shut'], [76, 'wink']], clone: [[0, 'shut'], [20, 'cut'], [106, 'shut'], [120, 'wink']]
+  cut: [[0, 'shut'], [12, 'cut'], [19, 'shut'], [44, 'wink']], zig: [[0, 'shut'], [12, 'cut'], [52, 'down'], [60, 'wild'], [66, 'shut'], [76, 'wink']], unseen: [[0, 'shut'], [13, 'cut'], [105, 'shut'], [126, 'wink']]
 };
 G_FACE.dart5 = [[0, 'aim'], [5, 'cut'], [14, 'strain'], [28, 'calm']];
 const G_IDLE = { calm: 'g_calm', blink: 'g_shut', win: 'g_happy', brace: 'g_guard' };
@@ -166,8 +166,8 @@ function garlicBody(g, e, p, l) {
   if (!l.back) drawBulb(g, p, l, fa);
   g.restore();
 }
-const gHidden = e => e.who === 'garlic' && e.state === 'atk' && e.move === 'clone' && e.t >= CLONE.from && e.t < CLONE.dash;      // 分身圍圈時本體不見，由 gScene 畫六個分身
-function drawGarlic(g, e, bare) {                 // bare 只畫角色，殘影和分身用
+const gHidden = e => e.who === 'garlic' && e.state === 'atk' && e.move === 'unseen' && e.t >= UNSEEN.gone && e.t < UNSEEN.hit;      // 蒜影無閃出刀時角色不見
+function drawGarlic(g, e, bare) {                 // bare 只畫角色，殘影用
   if (!bare && gHidden(e)) return;
   const [p, l] = gSpot(e), atk = e.state === 'atk' && !bare;
   g.save(); g.scale(e.face, 1);
@@ -219,6 +219,7 @@ function gBack(g, e, p) {                         // 畫在角色後面
   if (G_TURN[m]) spinRings(g, p, true);
   if (m === 'slip' && t > 5 && t < 21) gLines(g, -150, -36, [-52, -36, -20, -7], .85);
   if (m === 'adash' && t > 2 && t < 16) gLines(g, -170, -50, [-78, -60, -42, -24], .9);
+  if (m === 'unseen' && t >= UNSEEN.run && t < UNSEEN.gone) gLines(g, -230, -50, [-82, -66, -48, -30, -14], .95);
   if (m === 'dive' && t >= 10 && t < 24) { g.save(); g.translate(0, -44); g.rotate(Math.atan2(DIVE.vy, DIVE.vx)); gLines(g, -190, -60, [-30, -10, 12, 32], .85); g.restore(); }
   if (m === 'rise' && t > 8 && t < 20 && e.y > 20) { g.save(); g.rotate(PI / 2); gLines(g, Math.min(90, e.y), 8, [-26, -8, 12, 30], .65); g.restore(); }
   if (m === 's5' && t > 6 && t < 14) gLines(g, 20, 160, [-88, -74, -42, -28], .7);
@@ -228,17 +229,6 @@ function gFront(g, e, p) {
   const t = e.t, m = e.move;
   if (G_TURN[m]) spinRings(g, p, false);
   if (m === 'blink' && t > 9 && t < 15) gGlow(g, 0, -50, 74, .5);
-}
-const gStroke = (g, x0, y0, x1, y1, a, k = 1) => { g.lineCap = 'round'; for (const [w, c] of [[18 * k, `rgba(120,215,70,${.42 * a})`], [6 * k, `rgba(248,255,225,${.9 * a})`]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } };
-// 分身：同一格的姿勢都一樣，先畫好一張本尊、一張淡綠色的影子，再貼很多次，手機才不會變慢
-const CLONE_PIC = { size: 300, k: 1.7, c: [] };
-function clonePics(e) {
-  const { size, k, c } = CLONE_PIC;
-  return [0, 1].map(i => {
-    const n = c[i] ||= document.createElement('canvas'), q = n.getContext('2d'); n.width = n.height = size * k;
-    if (i) q.drawImage(c[0], 0, 0), gTint(q, n); else { q.setTransform(k, 0, 0, k, size * k / 2, size * k * .72); drawGarlic(q, { ...e, face: 1 }, 1); }
-    return n;
-  });
 }
 const gTint = (q, c) => { q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(200,245,150,.62)'; q.fillRect(0, 0, c.width, c.height); };
 // 蒜影一閃的刀光：從起點這一側掃到另一側，橫貫整個畫面，兩端尖、中間厚。斬開的那一刻再亮一次，然後變細消失
@@ -261,31 +251,30 @@ function gZigBlades(g, h, t) {
     gLens(g, x0, y0, lerp(x0, x1, u), lerp(y0, y1, u), (end ? 15 : 11) * k * Math.max(.3, 1 - (t - ZIG.at[i]) / (end ? 16 : 10)) * (1 - out));
   }
 }
+// 蒜影無閃的刀光：36 道角度和位置都隨機，揮過後留下細細的刀痕；最後一刀時全部一起亮起來再消失
+function gUnseenCuts(g, h, t) {
+  const k = laneScale(h.z), { from, every, cuts, hit } = UNSEEN, x = h.px - G.cam, y = groundY(h.z) - (h.py + h.prey.h * .5) * k, out = clamp((t - hit) / 12, 0, 1);
+  h.cuts.forEach((c, i) => {
+    const last = i === cuts - 1, u = t - (last ? hit : from + i * every); if (u < 0) return;
+    const dx = Math.cos(c.a) * c.r * k, dy = Math.sin(c.a) * c.r * k, cx = x + c.x * k, cy = y + c.y * k, q = Math.min(1, (u + 1) / 2);
+    const w = last ? 19 * (1 - out) ** 1.5 : t >= hit ? 4.5 * (1 - out) ** 2 : c.w * Math.max(0, 1 - u / 8);
+    if (w > .6) gLens(g, cx - dx, cy - dy, lerp(cx - dx, cx + dx, q), lerp(cy - dy, cy + dy, q), w * k);
+    else if (t < hit) { g.strokeStyle = 'rgba(225,255,190,.34)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx - dx * .8, cy - dy * .8); g.lineTo(cx + dx * .8, cy + dy * .8); g.stroke(); }
+  });
+}
 function gScene(g, all, at) {                     // 跟角色位置分開的特效，照前後順序和敵人一起畫
   const h = G.hero, t = h.t;
   if (G.foeSlow > 0) all.push({ z: -1, paint: () => { g.fillStyle = `rgba(20,60,50,${.4 * Math.min(1, G.foeSlow / 10)})`; g.fillRect(-20, -20 - G.camY, VW + 40, VH + 40); } });
   if (h.state !== 'atk') return;
   if (h.move === 'cut' && t >= CUT.from && t < CUT.out + 8) all.push({ z: h.z + .02, paint: () => gBlade(g, h, t) });
   if (h.move === 'zig' && t >= ZIG.at[0] && t < ZIG.hit + 12) all.push({ z: h.z + .02, paint: () => gZigBlades(g, h, t) });
-  if (h.move === 'clone' && t >= CLONE.from && t < CLONE.out + 6) {
-    const c = h.center, lane = a => clamp(1 + a, -.15, 2.15), pics = clonePics(h), { size } = CLONE_PIC;
-    const put = (x, z, pic, a, d) => all.push({ z: z - (pic ? .02 : 0), paint: () => at({ x, z }, () => { g.globalAlpha *= a; g.scale(d, 1); g.drawImage(pics[pic], -size / 2, -size * .72, size, size); }) });
-    all.push({ z: -.5, paint: () => at({ x: c, z: 1 }, () => gGlow(g, 0, -40, 260, .35 * Math.min(1, (t - CLONE.from) / 12))) });
-    if (t < CLONE.dash) {
-      const r = ringR(t) * clamp((t - 22) / 8, .5, 1);
-      for (let i = 0; i < 6; i++) for (const q of [.26, .13, 0]) { const a = ringA(t) + i * PI / 3 - q * (t - CLONE.from) / 34; put(c + Math.cos(a) * r, lane(Math.sin(a) * r / 260), q ? 1 : 0, q ? .3 : 1, Math.sin(a) > 0 ? -1 : 1); }
-    } else {
-      const u = cloneRun(t), a = clamp((CLONE.out + 6 - t) / 6, 0, 1);
-      for (let i = 1; i < 6; i++) { const q = i * PI / 3; put(c + Math.cos(q) * 600 * u, lane(Math.sin(q) * 2.2 * u), 1, .85 * a, Math.cos(q) < 0 ? -1 : 1); }
-      all.push({ z: 2.5, paint: () => { for (let i = 0; i < 3; i++) { const q = i * PI / 3, x = Math.cos(q) * 330, [y0, y1] = [-1, 1].map(s => { const z = lane(s * Math.sin(q) * 1.15); return groundY(z) - 46 * laneScale(z); }); gStroke(g, c - G.cam - x, y0, c - G.cam + x, y1, a, 1.15); } } });
-    }
-  }
+  if (h.move === 'unseen' && h.prey && t >= UNSEEN.from && t < UNSEEN.hit + 12) all.push({ z: h.z + .02, paint: () => gUnseenCuts(g, h, t) });
 }
 
 /* ───── 規則 ───── */
 function gNext(h, a) {                            // 目前狀態按下 a 會出什麼招
   const air = h.y > 0, m = h.state === 'atk' ? h.move : null;
-  if (['clone', 'cut', 'zig'].includes(a)) return air ? null : a;
+  if (['unseen', 'cut', 'zig'].includes(a)) return air ? null : a;
   if (a === 'magic') return m === 'blink' ? null : 'blink';
   if (air) return a === 'heavy' ? (m === 'dive' ? null : 'dive') : { a1: 'a2', a2: 'a3', a3: 'a4' }[m] || (h.airUsed || m && !['adash', 'blink', 'rise'].includes(m) ? null : 'a1');
   if (h.running && !m) return 'slip';
@@ -302,7 +291,7 @@ function gStart(h, name) {
   if (MOVES[name].cost > 20) { h.vx = 0; h.inv = Math.max(h.inv, MOVES[name].dur - 6); Input.rumble(400, .5); }
   if (name === 'cut') G.dark = 48;
   if (name === 'zig') { G.dark = 68; h.caught = []; }
-  if (name === 'clone') { const [L, R] = bounds(); h.center = clamp(h.x + h.face * CLONE.ahead, L + 60, R - 60); G.dark = 100; }
+  if (name === 'unseen') { G.dark = 24; h.prey = null; h.dashing = false; }
 }
 // 空中衝刺：閃躲鍵在空中的用法，每次離地一次，不用能量
 function gAirDash(h, dir) {
@@ -407,21 +396,44 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       }
       return true;
     }
-    case 'clone': {
-      const { r, from, dash, hit, out, tick, hits } = CLONE, near = o => Math.abs(o.x - h.center) < r + (o.w || 0) / 2; h.vx = 0;
-      if (t === from) { Sound.play('blink'); Sound.play('wind'); fx('puff', { x: h.x, y: 40, z: h.z, r: 40, life: 20 }); gWord(h, '千蒜萬影！', 250, { x: h.center, z: 1, vy: .15, life: 60, size: 54 }); }
-      if (t < hit) for (const f of G.foes) if (busy(f)) { setState(f, 'recover'); f.atk = null; }
-      if (t >= from) for (const s of G.shots) if (s.foe && near(s)) s.life = 0;
-      const n = (t - from - 4) / tick, end = t === hit;
-      if (end || n >= 0 && n < hits && Number.isInteger(n)) for (const f of G.foes) if (f.hp > 0 && near(f)) {
-        if (f.state === 'getup') setState(f, 'hurt');
-        strike(f, end ? m.end : m, end ? Math.sign(f.x - h.center) || h.dir0 : Math.sign(h.center - f.x) || 1, f.x, true);
-        if (f.state === 'hurt') { f.stun = f.t + 30; f.vx = clamp((h.center - f.x) * .02, -2, 2); }
+    case 'unseen': {
+      const { run, v, reach, gone, from, every, cuts, hit, miss, back } = UNSEEN; h.vx = 0;
+      if (t < hit + 20) h.inv = Math.max(h.inv, 8);
+      if (t < hit) G.dark = Math.max(G.dark, 20);
+      if (t === run) { h.dashing = true; Sound.play('blink'); Sound.play('jet'); fx('puff', { x: h.x, y: 5, z: h.z, r: 22, life: 18 }); }
+      if (h.dashing) {                           // 沿自己這條線往前衝，找路上最近的敵人
+        const [L, R] = bounds(), d = h.dir0, x = clamp(h.x + d * v * k, L, R); let f = null;
+        for (const o of G.foes) if (o.hp > 0 && !['dead', 'swirl'].includes(o.state) && !(o.state === 'enter' && o.t < 0) && Math.abs(o.z - h.z) < .55 && o.y < 90 && (o.x - h.x) * d > -o.w / 2 && (o.x - x) * d < reach * k + o.w / 2 && (!f || (o.x - f.x) * d < 0)) f = o;
+        gGhost(h, h.x, .5, 12);
+        if (f) {
+          h.dashing = false; h.t = gone; h.prey = f; h.x = clamp(f.x - d * (reach * k + f.w / 2), L, R); h.px = f.x; h.py = f.y; h.pz = f.z;
+          if (busy(f)) { setState(f, 'recover'); f.windup = 0; } else if (f.y <= 0 && !f.d.armor && f.state !== 'dizzy') { setState(f, 'hurt'); f.stun = 30; }
+          f.atk = null; let a = rand(0, PI);
+          h.cuts = Array.from({ length: cuts }, (_, i) => { a += rand(.55, PI - .55); return i === cuts - 1 ? { a: -d * .42, x: 0, y: 0, r: 420, w: 19 } : { a: a % PI, x: rand(-34, 34), y: rand(-38, 38), r: rand(105, 215), w: rand(7, 12) }; });
+          fx('ring', { x: h.x, y: 46, z: h.z, r: 70, life: 14, color: '#d9f59a' }); burst(h.x, 50, h.z, 10, gGreen, 6); Sound.play('blink');
+          gWord(h, '蒜影無閃！', 265, { x: f.x, vy: .15, life: 70, size: 50 });
+        } else if (h.x = x, x === (d > 0 ? R : L)) { h.dashing = false; h.t = miss; h.mp = Math.min(100, h.mp + back); }
+        else h.t = run + 1;                      // 還在衝，停在橫衝的姿勢
+        return true;
       }
-      if (t >= dash && t <= out) h.x = h.center + h.dir0 * 600 * cloneRun(t);
-      if (t === dash) Sound.play('swingBig');
-      if (end) { G.flash = 7; shake(20); Sound.play('slam'); Sound.play('ult'); Input.rumble(500, 1); burst(h.center, 60, 1, 24, gGreen, 13); fx('star', { x: h.center, y: 60, z: 1, r: 130, life: 18, color: '#d9f59a', rot: 0 }); for (let l = 0; l < 3; l++) fx('ring', { x: h.center, y: 2, z: l, r, life: 24, flat: 1, color: '#d9f59a' }); }
-      if (t === out) { h.face = -h.dir0; fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 20 }); }
+      const f = h.prey; if (!f || t > hit) return true;
+      const n = (t - from) / every, end = t === hit;
+      if (end) {                                 // 第 36 刀：角色在敵人另一側現身，敵人往反方向飛出去。那一側沒位置就留在原來這側
+        const [L, R] = bounds(), far = h.px + h.dir0 * 130 * k, side = far > L && far < R ? h.dir0 : -h.dir0;
+        h.x = clamp(h.px + side * 130 * k, L, R); h.face = side; if (f.state === 'getup') setState(f, 'hurt');
+        strike(f, m.end, -side, h.px, true); f.flash = 8;
+        G.flash = 6; shake(20); Sound.play('slam'); Sound.play('swingBig'); Input.rumble(400, 1); burst(h.px, h.py + f.h / 2, h.z, 22, gGreen, 13);
+        fx('star', { x: h.px, y: h.py + f.h / 2, z: h.z, r: 120, life: 18, color: '#d9f59a', rot: 0 }); fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 20 });
+        return true;
+      }
+      if (busy(f)) { setState(f, 'recover'); f.atk = null; f.windup = 0; }
+      if (n >= 0 && n < cuts - 1 && Number.isInteger(n)) {
+        if (f.state === 'getup') setState(f, 'hurt');
+        const j = f.juggle; f.hp += 1e4; strike(f, m, h.dir0, h.px, true); f.hp = Math.max(1, f.hp - 1e4); f.juggle = j;      // 最後一刀之前不會倒，36 刀才砍得完
+        f.flash = n % 4 ? 0 : 3; if (n % 2 === 0) Sound.play('swing'); if (n % 6 === 0) shake(5);
+      }
+      if (f.state === 'hurt') f.stun = f.t + 20;
+      f.x = h.px + (t >= from ? rand(-3, 3) : 0); f.y = h.py; f.z = h.pz; f.lane = Math.round(h.pz); f.vx = 0; f.vy = h.py > 0 ? GRAV : 0;      // 定在原地
       return true;
     }
   }

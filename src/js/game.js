@@ -471,7 +471,7 @@ function stepAttack(h, dir) {
   }
   // 接下一招
   const b = h.buf?.a;
-  if (b && h.state === 'atk' && !['tornado', 'storm', 'upper', 'giant', 'cut', 'zig', 'clone'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
+  if (b && h.state === 'atk' && !['tornado', 'storm', 'upper', 'giant', 'cut', 'zig', 'unseen'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
     if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || m.lift || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch' || m.lift; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
     else if (t >= m.next || (MOVES[b]?.cost && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
   }
