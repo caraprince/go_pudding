@@ -17,12 +17,14 @@ function drawWorld(g) {
   for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 150, 24, 0, 0, 7); g.stroke(); }
   for (const f of G.fx) if (f.flat) drawFx(g, f, cam);
   if (h.hop || HINTS[G.hint]?.need === 'lane') { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
-  if (G.storm) for (const d of [-1, 1]) all.push({ z: G.storm.z + d * .3, paint: () => at({ x: G.storm.x, z: G.storm.z }, () => drawStorm(g, G.storm, d)) });
+  if (G.tornado) for (const d of [-1, 1]) all.push({ z: G.tornado.z + d * .3, paint: () => at({ x: G.tornado.x, z: G.tornado.z }, () => drawTornado(g, G.tornado, d)) });
+  if (G.storm) { all.push({ z: -1, paint: () => drawBlizzard(g, G.storm, cam, 0) }); all.push({ z: 9, paint: () => drawBlizzard(g, G.storm, cam, 1) }); }
+  if (h.state === 'atk' && h.move === 'pogo' && h.sting > .3 && h.vy < 2) all.push({ z: h.z + .01, paint: () => at(h, () => drawStab(g, h)) });
   if (h.state === 'atk' && h.move === 'twister' && h.t >= MOVES.twister.act[0] && h.t < 58) all.push({ z: h.z + .01, paint: () => at(h, () => drawJet(g, h)) });
   all.sort((a, b) => a.z - b.z || (a.hero ? 1 : 0) - (b.hero ? 1 : 0));
   for (const e of all) {
     if (e.paint) { e.paint(); continue; }
-    if (e.hero) { if (e.inv > 0 && e.state === 'free' && !e.hop && G.time % 6 < 3) continue; at(e, () => { if (e.state === 'atk' && e.move === 'ult') { aura(g, e); } drawHero(g, e); }); }
+    if (e.hero) { if (e.inv > 0 && e.state === 'free' && !e.hop && G.time % 6 < 3) continue; at(e, () => { if (e.state === 'atk' && (e.move === 'tornado' || e.move === 'storm')) { aura(g, e); } drawHero(g, e); }); }
     else if (e.d) at(e, () => {
       if (e.state === 'dead' && G.time % 6 < 3) return;
       const jit = G.stop > 0 && e.flash > 0 ? (G.time % 2 ? 3 : -3) : 0;
@@ -58,6 +60,7 @@ function drawThing(g, s) {
     for (const [r, c] of [[19, '#ff5a2a'], [13, '#ffb13b'], [7, '#fff3b0']]) { g.beginPath(); g.moveTo(-r * 2 - w, 0); g.quadraticCurveTo(-r * .4, -r * 1.3, r * .6, -r * .7); g.arc(r * .2, 0, r * .95, -.9, .9); g.quadraticCurveTo(-r * .4, r * 1.3, -r * 2 - w, 0); g.fillStyle = c; g.fill(); }
     return;
   }
+  if (s.kind === 'leaf') { g.translate(0, -26); g.rotate(s.age * .55 * Math.sign(s.vx)); leafShape(g, 27); return; }
   if (s.life < 180 && s.age % 8 < 4) return;
   g.translate(0, -4 - Math.abs(Math.sin(s.age * .08)) * 6);
   if (s.kind === 'pudding') {
@@ -66,13 +69,13 @@ function drawThing(g, s) {
     g.beginPath(); g.moveTo(-14, -26); g.quadraticCurveTo(0, -32, 14, -26); g.lineTo(16, -15); g.quadraticCurveTo(10, -10, 6, -16); g.quadraticCurveTo(0, -8, -6, -16); g.quadraticCurveTo(-11, -10, -16, -15); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.stroke();
   } else { g.translate(0, -16); leafShape(g, 20); }
 }
-// 香菜風暴：下寬上窄，從地面大範圍往上集中。side -1 是主角後面那半圈，1 是前面那半圈
-function drawStorm(g, s, side) {
+// 香菜龍捲風：下寬上窄，從地面大範圍往上集中。side -1 是主角後面那半圈，1 是前面那半圈
+function drawTornado(g, s, side) {
   const N = 24, up = easeOut(Math.min(1, s.t / 18)), T = s.t, top = 1000 * up, sway = y => Math.sin(T * .13 + y * .009) * y * .035;
   g.save(); g.globalAlpha = Math.min(1, s.t / 6, (s.life - s.t) / 14);
-  const at = i => { const y = top * (i / N) ** 1.45, r = stormR(y); return { x: sway(y), y: -y, r, deep: r * (.2 + .3 * (r / 440)) }; };      // 靠近地面的地方轉彎大，圈數排密一點
+  const at = i => { const y = top * (i / N) ** 1.45, r = tornadoR(y); return { x: sway(y), y: -y, r, deep: r * (.2 + .3 * (r / 440)) }; };      // 靠近地面的地方轉彎大，圈數排密一點
   if (side < 0) {                                // 半透明的風柱，邊緣就是指數曲線
-    const edge = d => { for (let j = 0; j <= 60; j++) { const y = top * ((d < 0 ? j : 60 - j) / 60) ** 1.6; g.lineTo(sway(y) + d * stormR(y), -y); } };
+    const edge = d => { for (let j = 0; j <= 60; j++) { const y = top * ((d < 0 ? j : 60 - j) / 60) ** 1.6; g.lineTo(sway(y) + d * tornadoR(y), -y); } };
     const tint = (a0, a1) => { const c = g.createLinearGradient(0, 0, 0, -Math.max(1, top)); c.addColorStop(0, `rgba(150,215,90,${a0})`); c.addColorStop(.1, `rgba(140,205,80,${a1})`); c.addColorStop(1, `rgba(120,190,70,${a1})`); return c; };
     g.beginPath(); edge(-1); edge(1); g.closePath(); g.fillStyle = tint(0, .32); g.fill();
     g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = tint(0, .55); for (const d of [-1, 1]) { g.beginPath(); edge(d); g.stroke(); }
@@ -90,6 +93,44 @@ function drawStorm(g, s, side) {
       if (d * side < 0) continue;
       g.save(); g.translate(p.x + Math.cos(a) * p.r * out, p.y + d * p.deep * out); g.rotate(a * 1.4 + i + k); leafShape(g, (16 + p.r * .03) * (1 + d * .25)); g.restore();
     }
+  }
+  g.restore();
+}
+// 香菜風暴：整個畫面的香菜暴風雪。front 0 畫在角色後面，1 畫在前面。每片葉子的位置只由編號和時間決定
+function drawBlizzard(g, s, cam, front) {
+  const T = s.t, a = Math.min(1, T / 12, (s.life - T) / 16), top = -G.camY, r01 = i => { const v = Math.sin(i * 127.1 + front * 311.7) * 43758.5453; return v - Math.floor(v); }, wrap = (v, n) => ((v % n) + n) % n;
+  g.save(); g.translate(0, top); g.globalAlpha = a;
+  if (!front) { const c = g.createLinearGradient(0, 0, 0, VH); c.addColorStop(0, 'rgba(205,250,150,.4)'); c.addColorStop(1, 'rgba(110,190,70,.3)'); g.fillStyle = c; g.fillRect(-20, -20, VW + 40, VH + 40); }
+  g.lineCap = 'round';
+  for (let i = 0; i < 34; i++) {                  // 風：一道道往前斜下方吹的彎線
+    const len = 160 + r01(i) * 280, x = wrap(r01(i + 50) * 2200 + s.dir * T * (34 + 16 * r01(i + 90)), VW + 700) - 350, y = wrap(r01(i + 130) * VH + T * 5, VH + 80) - 40, bow = Math.sin(T * .08 + i) * 22;
+    g.lineWidth = 2 + r01(i + 170) * (front ? 5 : 3); g.strokeStyle = i % 3 ? 'rgba(245,255,228,.34)' : 'rgba(150,215,95,.4)';
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - s.dir * len * .5, y - len * .1 + bow, x - s.dir * len, y - len * .22); g.stroke();
+  }
+  const N = front ? 105 : 150;
+  for (let i = 0; i < N; i++) {                   // 葉子：越靠近鏡頭越大越快
+    const d = r01(i + 7), r = front ? 15 + d * d * 34 : 8 + d * 12, v = front ? 17 + d * 17 : 10 + d * 8;
+    const x = wrap(r01(i + 211) * 2600 + s.dir * T * v + Math.sin(T * .09 + i) * 26, VW + 200) - 100, y = wrap(r01(i + 401) * 1500 + T * v * .34 + Math.sin(T * .13 + i * 2) * 20, VH + 160) - 80;
+    g.save(); g.translate(x, y); g.rotate(T * (.09 + .12 * r01(i + 601)) * (i % 2 ? 1 : -1) + i); g.scale(1, .55 + .45 * Math.cos(T * .16 + i)); leafShape(g, r); g.restore();
+  }
+  for (let i = 0; i < 130; i++) {                  // 像雪一樣的碎葉
+    const d = r01(i + 801), v = 12 + d * 16, x = wrap(r01(i + 901) * 2400 + s.dir * T * v, VW + 40) - 20, y = wrap(r01(i + 1001) * 1300 + T * v * .42, VH + 40) - 20;
+    g.fillStyle = i % 3 ? '#eaffcf' : '#8fd45a'; g.beginPath(); g.ellipse(x, y, 3 + d * 4, 2 + d * 2, T * .2 + i, 0, 7); g.fill();
+  }
+  g.restore();
+}
+// 蜻蜓點水的下刺：尖端前面一層層圓弧的衝擊波，身體兩側往上拖的風痕
+function drawStab(g, h) {
+  const k = clamp((h.sting - .3) / .5, 0, 1) * clamp((2 - h.vy) / 5, 0, 1) * clamp(h.y / 60, 0, 1), T = h.age, tip = 66;
+  g.save(); g.lineCap = g.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const u = (T * .09 + i / 3) % 1, w = 13 + u * 44, up = 26 + u * 80, y = tip + 13 - u * 26;
+    g.globalAlpha = k * Math.sin(Math.PI * (u * .85 + .15)); g.lineWidth = 9 - u * 5; g.strokeStyle = i % 2 ? '#fffbe0' : '#c9f59a';
+    g.beginPath(); g.moveTo(-w, y - up); g.bezierCurveTo(-w * .75, y - up * .3, -w * .38, y, 0, y); g.bezierCurveTo(w * .38, y, w * .75, y - up * .3, w, y - up); g.stroke();
+  }
+  for (let i = 0; i < 6; i++) {
+    const u = (T * .11 + i * .37) % 1, x = (i % 2 ? 1 : -1) * (40 + (i >> 1) * 13), y = 20 - u * 150;
+    g.globalAlpha = k * Math.sin(Math.PI * u) * .6; g.lineWidth = 4 - (i >> 1); g.strokeStyle = '#f3ffd9'; g.beginPath(); g.moveTo(x * .8, y); g.lineTo(x, y - 46 - 14 * (i % 3)); g.stroke();
   }
   g.restore();
 }
@@ -121,6 +162,11 @@ function drawFx(g, f, cam) {
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
     case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
     case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 36, f.color, { line: 6 }); break; }
+    case 'stab': {                               // 戳中：一道往下穿過去的光，加上往外散開的圈
+      const q = easeOut(k), w = 15 * (1 - k), len = 45 + 55 * q;
+      for (const [m, c] of [[1, '#c9f59a'], [.5, '#fffbe0']]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, -46); g.quadraticCurveTo(w * m * 1.6, len * .3, 0, len); g.quadraticCurveTo(-w * m * 1.6, len * .3, 0, -46); g.fill(); }
+      g.strokeStyle = '#eaffb8'; g.lineWidth = 6 * (1 - k); g.beginPath(); g.ellipse(0, 0, 24 + 50 * q, 7 + 13 * q, 0, 0, 7); g.stroke(); break;
+    }
     case 'wave': {
       const r = 130 + f.r * easeOut(k); g.globalAlpha = (1 - k) * .9;
       for (const d of [-1, 1]) { g.save(); g.scale(d, 1); g.beginPath(); g.moveTo(r - 150, 6); g.quadraticCurveTo(r - 60, -10, r - 34, -70 * (1 - k * .5)); g.quadraticCurveTo(r + 6, -84 * (1 - k * .5), r + 12, -40); g.quadraticCurveTo(r - 8, -46, r + 6, 6); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ffcf7d'; g.stroke(); g.restore(); }
@@ -154,8 +200,8 @@ function drawHud(g) {
   bar(g, 92, 34, 250, 16, v, v < .3 ? '#ff8a6a' : '#ffd98a', v < .3 ? '#e2392e' : '#f08a2c', HUD.hp);
   const full = h.mp >= 100, bad = h.noMp > 0 && h.noMp % 8 > 3;
   bar(g, 92, 59, 180, 10, h.mp / 100, bad ? '#ff8a8a' : full && G.time % 20 < 10 ? '#eaffb8' : '#a5e67a', bad ? '#d33' : '#3f9a2c', 0);
-  for (const t of [.2, .4, .6, .8]) { g.fillStyle = 'rgba(22,15,20,.55)'; g.fillRect(92 + 180 * t, 59, 2, 10); }
-  if (full) text(g, `前 後 下 上 ＋ ${Input.label('light')} 大絕！`, 284, 65, 15, '#d8ff9a', { align: 'left', line: 4 });
+  g.fillStyle = 'rgba(22,15,20,.8)'; g.fillRect(92 + 90 - 1.5, 59, 3, 10);      // 中間的刻度是半條
+  if (full) text(g, `後 前 下 上 ＋ ${Input.label('heavy')} 香菜風暴！`, 284, 65, 15, '#d8ff9a', { align: 'left', line: 4 });
 
   if (G.boss && G.boss.hp > 0 && G.boss.t > 0) {
     const b = clamp(G.boss.hp / G.boss.hpMax, 0, 1); HUD.boss = b > HUD.boss ? b : Math.max(b, HUD.boss - .004);
@@ -185,7 +231,7 @@ function drawTouch(g) {
   g.save(); g.globalAlpha = q ? .6 : .35; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = 'rgba(20,10,30,.45)'; g.beginPath(); g.arc(bx, by, 56, 0, 7); g.fill(); g.stroke();
   g.fillStyle = '#fff'; g.beginPath(); g.arc(q ? q.x : bx, q ? q.y : by, 24, 0, 7); g.fill(); g.restore();
   for (const b of TOUCH_BUTTONS) {
-    const on = Input.touchHeld[b.a], c = { light: '#ffd98a', heavy: '#ff8a5a', jump: '#8ad4ff', magic: '#a5e67a' }[b.a] || '#fff';
+    const on = Input.touchHeld[b.a], c = { light: '#ffd98a', heavy: '#c9f59a', jump: '#8ad4ff', magic: '#a5e67a' }[b.a] || '#fff';
     g.save(); g.globalAlpha = on ? .95 : b.a === 'magic' && G.hero.y <= 0 ? .3 : .6; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fillStyle = on ? c : 'rgba(20,10,30,.6)'; g.fill(); g.lineWidth = 3; g.strokeStyle = c; g.stroke(); text(g, b.t, b.x, b.y + 1, b.r * .72, on ? INK : c); g.restore();
   }
 }
@@ -291,7 +337,7 @@ const Menu = {
   help(g) {
     const L = a => Input.label(a), touch = Input.last === 'touch';
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
-    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['重攻擊', L('heavy')], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['香菜風暴', `前 後 下 上 ${L('light')}（綠色能量全滿）`], ['香菜龍捲砲', `前 下 後 前 ${L('light')}（綠色能量兩格）`]];
+    const left = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['魔法普攻', `${L('heavy')}（射出香菜）`], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['香菜龍捲砲', `後 下 前 ${L('heavy')}（半條魔力）`], ['香菜龍捲風', `下 上 ${L('heavy')}（半條魔力）`], ['香菜風暴', `後 前 下 上 ${L('heavy')}（一條魔力）`]];
     const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic');
     const right = [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['下砸', `空中 ${h}`], ['蜻蜓點水', `空中按住 ${Input.last === 'touch' ? '搖桿往下' : '↓'} 和 ${l}`], ['飛踢', `跑動中 ${l}`], ['布丁滾滾', `跑動中 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
     const col = (rows, x, w, c, title) => { text(g, title, x, 88, 19, c, { align: 'left' }); rows.forEach(([a, b], i) => { const y = 120 + i * 35.5; g.fillStyle = i % 2 ? 'rgba(255,255,255,.03)' : 'rgba(255,255,255,.08)'; rr(g, x - 12, y - 16, w, 33, 8); g.fill(); text(g, a, x, y + 1, 18, '#fff3d6', { align: 'left' }); text(g, b, x + 112, y + 1, 16.5, '#ffdf9a', { align: 'left', weight: 700 }); }); };

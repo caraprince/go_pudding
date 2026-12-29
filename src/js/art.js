@@ -17,7 +17,7 @@ const HERO_ANIM = {
   l2: [[0, { hr: -.1 }], [3.5, { bend: -.2, qx: 1.05, hr: -.5, hl: .85, hx: -10, lr: -.3, ls: 1.25 }], [5.5, { flat: 1, rise: 14, bend: .32, far: 40, hl: 1.7, hw: .84, ls: 1.5 }], [7, { flat: 1, rise: 14, bend: .4, far: 58, hl: 1.95, hw: .8, ls: 1.55 }], [9, { flat: 1, rise: 14, bend: .38, far: 50, hl: 1.8, hw: .82, ls: 1.5 }], [12, { flat: .45, rise: 14, bend: .1, far: -30, hr: .2, hl: 1.1, ls: 1.25 }], [16, { bend: -.1, hr: -.4, hl: .92, lr: -.5 }], [20, { hr: .12, lr: .2 }], [24, {}]],
   l3: [[0, { bend: .1, hr: .2 }], [6, { flat: 1, spin: 2.9, rise: 4, ly: 26, far: -14, bend: .3, hl: 1.45, hw: .9, ls: 1.6 }], [8.5, { flat: 1, spin: 3.2, rise: 2, ly: 34, far: -8, bend: .34, hl: 1.55, hw: .88, ls: 1.7 }], [11.5, { flat: 1, spin: 0, rise: 34, far: 14, bend: .34, hl: 1.75, hw: .85, lr: -.25, ls: 2 }], [16, { flat: 1, spin: -.15, rise: 46, far: 12, bend: .3, hl: 1.7, hw: .86, lr: -.45, ls: 1.95 }], [22, { bend: .15, hr: .6, hl: 1.2, lr: -.2, ls: 1.5 }], [27, { bend: -.12, hr: -.4, hl: .92, lr: -.4 }], [31, { hr: .14, lr: .2 }], [34, {}]],
   launch: [[0, { bend: .2, hr: .8 }], [5, { bend: .4, hr: 1.7, hl: 1.25, hx: 14, hy: 4, hw: .92, lr: .4, ln: 6, ls: 1.35, qy: .95 }], [7, { bend: .28, hr: 1, hl: 1.6, hx: 12, hy: -6, hw: .88, lr: .5, ln: 14, ls: 1.7 }], [9, { bend: -.08, st: 1.14, hr: -.12, hl: 2.1, hy: -10, hw: .85, ln: 24, ls: 1.85 }], [17, { bend: -.2, hr: -.75, hl: 1.4, hy: -4, lr: -.5, ln: 8, ls: 1.5 }], [24, { bend: .08, hr: .25, hl: .88, lr: .4 }], [29, { hr: -.12, lr: -.2 }], [34, {}]],
-  h: [[0, { bend: -.1, hr: -.25 }], [9, { bend: -.34, hr: -1.3, hl: 1.4, hx: -12, hw: .92, lr: -.5, ln: 6, ls: 1.6 }], [11, { bend: -.4, hr: -1.5, hl: 1.5, hx: -15, hw: .9, lr: -.7, ln: 8, ls: 1.8, qx: 1.04 }], [13, { bend: .44, st: 1.08, hr: 1.25, hl: 2, hx: 19, hy: -3, hw: .86, lr: .1, ln: 22, ls: 2 }], [18, { bend: .5, hr: 1.85, hl: 1.65, hx: 19, hy: 4, hw: .88, lr: .4, ln: 14, ls: 1.9 }], [25, { bend: .34, hr: 1.45, hl: 1.3, hx: 12, lr: .35, ls: 1.5 }], [31, { bend: -.12, hr: -.45, hl: .9, lr: -.45 }], [35, { hr: .14, lr: .15 }], [38, {}]],
+  leaf: [[0, { hr: -.1 }], [6, { bend: -.22, hr: -.95, hl: 1.2, hx: -8, lr: -.6, ls: 1.4 }], [8, { bend: -.24, hr: -1.05, hl: 1.25, hx: -9, lr: -.7, ls: 1.5 }], [11, { bend: .34, hr: 1.2, hl: 1.55, hx: 15, hw: .9, lr: .3, ln: 14, ls: 1.5 }], [13, { bend: .34, hr: 1.3, hl: 1.45, hx: 15, hw: .9, lr: .3, ls: .25 }], [20, { bend: -.08, hr: -.3, hl: .94, lr: -.3, ls: .7 }], [24, { hr: .1, ls: 1.1 }], [28, {}]],
   finish: [[0, { hr: .25, qx: 1.04 }], [5, { bend: -.2, hr: -.7, hl: 1.1, lr: -.3, ls: 1.4, qx: 1.08, qy: .94 }], [7, { flat: 1, bend: .22, hl: 1.4, hw: .92, ls: 1.8 }], [18, { flat: 1, bend: .32, hl: 1.7, hw: .86, ls: 1.95 }], [24, { flat: 1, bend: .32, hl: 1.55, hw: .88, ls: 1.8 }], [31, { bend: .2, hr: .9, hl: 1.1, lr: .3, ls: 1.4 }], [36, { bend: -.12, hr: -.45, hl: .9, lr: -.5 }], [41, { hr: .15, lr: .2 }], [46, {}]],
   al1: [[0, { br: -.15, hr: -.65, lr: -.5 }], [3, { br: .15, bend: .25, hr: 1.1, hl: 1.6, hx: 14, hw: .88, lr: .2, ln: 16, ls: 1.45 }], [9, { br: .15, bend: .3, hr: 1.65, hl: 1.4, hx: 14, hy: 3, hw: .9, lr: .4, ln: 10, ls: 1.4 }], [16, {}]],
   al2: [[0, { br: .15, bend: .2, hr: 1.6, hl: 1.2, hx: 12, lr: .3, ls: 1.3 }], [4, { hr: .5, hl: 1.7, hx: 8, hy: -5, hw: .88, lr: .6, ln: 16, ls: 1.55 }], [9, { br: -.1, bend: -.2, hr: -.95, hl: 1.35, hx: -6, lr: .1, ln: 6, ls: 1.4 }], [16, {}]],
@@ -28,7 +28,9 @@ const HERO_ANIM = {
   slide: [[0, { br: .2, qy: .87, qx: 1.13, lr: -.7 }], [2, { br: -.2, by: -8, qy: .84, qx: 1.1, hr: -.3, lr: -.5 }], [4, { br: -.5, by: -22, qy: 1.08, kick: .95, hr: -.45, lr: -.4, ls: 1.2 }], [7, { br: -.55, bx: 4, by: -26, qy: 1.12, qx: .98, kick: 1.1, hr: -.5, hl: 1.12, lr: -.5, ls: 1.2 }], [19, { br: -.5, bx: 4, by: -20, qy: 1.1, qx: .98, kick: 1, hr: -.35, lr: -.4, ls: 1.15 }], [23, { br: -.25, by: -7, kick: .2, hr: .15, lr: -.1 }], [26, { br: -.05, qy: .88, qx: 1.1, hr: .3, lr: .3 }], [29, { qy: 1.04, qx: .97, lr: .1 }], [32, {}]],
   twister: [[0, { hr: .1 }], [8, { bend: -.2, hr: -.95, hl: 1.2, hx: -8, lr: -.5, ls: 1.35, qy: .95, qx: 1.05 }], [13, { bend: .34, hr: 1.2, hl: 1.45, hx: 15, hw: .9, lr: .1, ln: 6, ls: 1.5 }], [50, { bend: .3, hr: 1.15, hl: 1.4, hx: 13, hw: .9, lr: .1, ln: 5, ls: 1.5 }], [57, { bend: -.1, hr: -.35, lr: -.3 }], [66, {}]],
   guard: [[0, { lx: 16, ly: 10, ls: 1.2 }], [4, { lx: 34, ly: 72, lr: .08, ls: 1.85, br: -.06, qy: .92, qx: 1.05 }]],
-  ult: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [94, { by: -78, ls: 2.8 }], [107, { qy: .8, qx: 1.15 }], [116, {}]]
+  tornado: [[0, {}], [16, { qy: .66, qx: 1.26, ls: .8 }], [28, { by: -70, qy: 1.25, qx: .86, ls: 2.5 }], [94, { by: -78, ls: 2.8 }], [107, { qy: .8, qx: 1.15 }], [116, {}]],
+  // 香菜風暴：先縮成一團，再撐高，用頭把香菜在頭頂上繞圈甩
+  storm: [[0, {}], [18, { qy: .62, qx: 1.3, ls: .7 }], [27, { qy: 1.2, qx: .9, hl: 1.35, ln: 12, ls: 2.2 }], [140, { qy: 1.12, qx: .95, hl: 1.25, ln: 12, ls: 2.3 }], [152, { qy: .84, qx: 1.12, ls: 1.2 }], [160, { qy: 1.05 }], [172, {}]]
 };
 
 // 鞭子：身體先動，頭部慢半拍，香菜最後才到，數字是香菜晚幾格。whirl 是收尾轉圈的角度：先往回扭，再轉一整圈
@@ -43,7 +45,7 @@ function slidePose(u, T) {
 }
 
 // 出招時的軟彈：蓄力時壓扁，打出去時拉長，收招時來回彈幾下。負的是壓扁
-const JELLY = { l1: 1, l2: .8, l3: 1, finish: .9, launch: 1.2, h: 1.3, al1: .8, al2: .8, al3: .7, ah: .7, slide: .5, twister: .8 };
+const JELLY = { l1: 1, l2: .8, l3: 1, finish: .9, launch: 1.2, leaf: .8, al1: .8, al2: .8, al3: .7, ah: .7, slide: .5, twister: .8 };
 function jellyOf(move, t) {
   const [a, b] = MOVES[move].act, end = Math.min(b, a + 12);
   if (t < a) return -.17 * Math.sin(Math.PI * clamp(t / a, 0, 1) ** .8);
@@ -71,7 +73,8 @@ function basePose(e) {
       return p;
     }
     const p = keyframes(POSE, HERO_ANIM[e.move], t);
-    if (e.move === 'ult' && t > 20 && t < 100) { p.turn = t * .45; p.lr = Math.sin(t * .5) * .15; }
+    if (e.move === 'tornado' && t > 20 && t < 100) { p.turn = t * .45; p.lr = Math.sin(t * .5) * .15; }
+    if (e.move === 'storm' && t > 24 && t < 144) { const w = clamp((t - 24) / 10, 0, 1) * clamp((144 - t) / 8, 0, 1), a = t * .36; p.hr = Math.sin(a) * .75 * w; p.bend = Math.sin(a - .5) * .16 * w; p.lr = Math.sin(a - .7) * .7 * w; p.lf = 1 - .5 * w * (1 - Math.cos(a)) / 2; }
     if (e.move === 'twister' && t > 12 && t < 52) { p.lf = Math.cos(t * 1.1); p.hx += Math.sin(t * 2.2) * 1.5; }
     return p;
   }
@@ -80,7 +83,7 @@ function basePose(e) {
     case 'atk':
       if (e.move === 'roll') { p.br = t * .42; p.ls = 1.5; p.hr = -.4; p.hl = 1.1; p.lr = -.35; p.qx = .95 + .07 * Math.sin(t * .84); p.qy = .95 - .07 * Math.sin(t * .84); }
       if (e.move === 'pogo') {                   // 香菜像蜻蜓的翅膀一樣拍，快到地面時尖端縮回來
-        p.sting = (e.sting || 0) * clamp(e.y / 45, 0, 1); p.br = clamp(e.vx * e.face * .025, -.15, .15); p.hr = -p.br * 1.5; p.hy = -4 * p.sting; p.qy = 1.04;
+        p.sting = (e.sting || 0) * clamp(e.y / 70, 0, 1); p.br = clamp(e.vx * e.face * .025, -.15, .15); p.hr = -p.br * 1.5; p.hy = -4 * p.sting; p.qy = 1.04 + .16 * p.sting; p.qx = 1 - .24 * p.sting;
         p.ls = 1.4; p.lf = 1 + .3 * Math.sin(T * 1.5); p.lr = Math.sin(T * 1.5) * .08;
       }
       if (e.move === 'copter') { p.turn = t * .5; p.ls = 2; p.lf = Math.cos(t * 1.3); p.lr = Math.sin(t * .6) * .1; p.qy = 1.06; }
@@ -130,9 +133,9 @@ const FACES = {
 // 每一招什麼時候換成什麼表情：[從第幾格開始, 表情]
 const MOVE_FACE = {
   l1: [[0, 'strain'], [5, 'shout'], [15, 'calm']], l2: [[0, 'strain'], [4, 'focus'], [14, 'calm']], l3: [[0, 'smirk'], [10, 'cheer'], [22, 'smirk']],
-  finish: [[0, 'strain'], [7, 'roar'], [30, 'proud']], h: [[0, 'strain'], [12, 'roar'], [25, 'smirk']], launch: [[0, 'strain'], [7, 'upward']],
+  finish: [[0, 'strain'], [7, 'roar'], [30, 'proud']], leaf: [[0, 'strain'], [10, 'blow'], [20, 'smirk']], launch: [[0, 'strain'], [7, 'upward']],
   al1: [[0, 'shout']], al2: [[0, 'focus']], al3: [[0, 'strain'], [5, 'roar']], ah: [[0, 'strain'], [9, 'glare']],
-  slide: [[0, 'strain'], [3, 'proud'], [22, 'smirk']], roll: [[0, 'dizzy']], copter: [[0, 'cheer']], twister: [[0, 'strain'], [12, 'blow'], [54, 'smirk']], ult: [[0, 'pray'], [28, 'proud'], [100, 'smirk']]
+  slide: [[0, 'strain'], [3, 'proud'], [22, 'smirk']], roll: [[0, 'dizzy']], copter: [[0, 'cheer']], twister: [[0, 'strain'], [12, 'blow'], [54, 'smirk']], tornado: [[0, 'pray'], [28, 'proud'], [100, 'smirk']], storm: [[0, 'pray'], [26, 'roar'], [142, 'smirk']]
 };
 function faceOf(e) {
   if (['hurt', 'air', 'down', 'dead'].includes(e.state)) return 'hurt';
@@ -288,7 +291,7 @@ const BODY_RIM = [[0, 7], [111, 14], [217, 37], [302, 77], [374, 135], [411, 207
 const HEAD_RIM = [[392, 440], [378, 512], [342, 594], [290, 660], [222, 714], [134, 756], [0, 775]];
 const SLIME = { rays: 144, dots: 76, melt: .64, round: 11, turn: .27, ink: 3.3 };      // rays 量幾個方向，dots 曲線幾個點，melt 凹處填平多少，round 磨圓幾次，turn 相鄰兩段最多轉多少，ink 外框粗細
 // 飛踢往前、蜻蜓點水往下，各拉出一個圓鈍的尖端：long 多長，r 尖端多圓
-const KICK = { long: 80, y: -27, r: 18 }, STING = { long: 50, r: 14 };
+const KICK = { long: 80, y: -27, r: 18 }, STING = { long: 74, r: 11 };
 // 下砸時下半身撐成又寬又重的一團：w 一半多寬，h 一半多高，down 往下多出多少
 const PRESS = { w: 80, h: 31, down: 14 };
 // 把 [離中線多遠, 離底部多高] 排到彎曲的 pts 上；low 是 pts[0] 的高度，step 是每片多高
