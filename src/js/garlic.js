@@ -26,7 +26,7 @@ Object.assign(MOVES, {
   dive: { dur: 38, act: [8, 24], box: [-34, 56, -30, 84], dmg: 10, launch: [3, 8], power: 2, stop: 5, next: 32, snd: 'swingBig' },
   adash: { dur: 22, act: [3, 15], box: null, dmg: 0, next: 9, snd: 'slide' },
   cut: { dur: 62, act: [14, 28], box: null, dmg: 40, launch: [3, 10], power: 3, stop: 12, next: 54, cost: 50, snd: 'ult' },
-  zig: { dur: 80, act: [14, 55], box: null, dmg: 7, kb: .5, power: 1, stop: 2, next: 74, cost: 50, snd: 'ult', end: { dmg: 17, launch: [4, 9], power: 3, stop: 11 } },
+  zig: { dur: 88, act: [14, 63], box: null, dmg: 7, kb: .5, power: 1, stop: 2, next: 82, cost: 50, snd: 'ult', end: { dmg: 17, launch: [4, 9], power: 3, stop: 11 } },
   clone: { dur: 132, act: [22, 104], box: null, dmg: 5, power: 1, next: 124, cost: 100, snd: 'ult', end: { dmg: 60, launch: [11, 12], power: 3, stop: 14 } }
 });
 const G_COMMANDS = [['clone', 'UDBF'], ['cut', 'FF'], ['zig', 'DU']];
@@ -36,9 +36,9 @@ const BLINK = { far: 2 * dodgeFar(SWIFT.dodge), at: 9 };                // 蒜�
 const SLIP = { far: 235, from: 4, to: 21 }, slipRun = t => easeOut(clamp((t - SLIP.from) / (SLIP.to - SLIP.from), 0, 1));
 const DIVE = { vx: 13.5, vy: 14.5 };                                    // 俯衝往前、往下的速度
 const CUT = { from: 14, hit: 28, out: 42 };                             // 蒜影一閃：第幾格瞬移到畫面邊緣並揮出橫刀、敵人第幾格才一起被斬開、第幾格轉身
-// 蒜影連閃的路線，照 Kevin 的草圖：[往前多遠, 多高]。往前上、往後橫越、往前上、往後到最高點，最後垂直劈到地面
-const ZIG = { path: [[0, 0], [203, 128], [-90, 157], [160, 346], [63, 469], [63, 0]], at: [14, 22, 30, 38, 52], hit: 54, lift: [40, 140, 250, 375], reach: 110 };      // at 每一段第幾格出發，hit 最後一劈打中，lift 敵人被帶到多高，reach 離刀光多近會被打到
-const zigSeg = t => { let i = 0; while (i < 4 && t >= ZIG.at[i + 1]) i++; return i; }, zigGo = (i, t) => easeOut(clamp((t - ZIG.at[i] + 1) / 3, 0, 1));      // 現在是第幾段、這一段走了幾成（三格就到）
+// 蒜影連閃的路線，照 Kevin 的草圖：[往前多遠, 多高]。前三刀是往前上、往後橫越、往前上；他後來再加一刀，所以接著往後上、往前上到最高點，最後垂直劈到地面
+const ZIG = { path: [[0, 0], [203, 128], [-90, 157], [160, 346], [-72, 432], [63, 540], [63, 0]], last: 5, at: [14, 22, 30, 38, 46, 60], hit: 62, lift: [40, 140, 250, 350, 445], reach: 110 };      // at 每一段第幾格出發，hit 最後一劈打中，lift 敵人被帶到多高，reach 離刀光多近會被打到
+const zigSeg = t => { let i = 0; while (i < ZIG.last && t >= ZIG.at[i + 1]) i++; return i; }, zigGo = (i, t) => easeOut(clamp((t - ZIG.at[i] + 1) / 3, 0, 1));      // 現在是第幾段、這一段走了幾成（三格就到）
 function zigPoint(h, i) {                         // 路線上第 i 個點的位置。太靠近畫面邊緣時整條路線往內移
   if (!i) return [h.x0, 0];
   const k = laneScale(h.z), [L, R] = bounds(), xs = ZIG.path.map(p => p[0] * h.dir0 * k), base = clamp(h.x0, L - Math.min(...xs), R - Math.max(...xs));
@@ -70,7 +70,7 @@ const G_ANIM = {
   dive: [[0, {}], [5, { br: -.35, qy: .84, qx: 1.1, hr: -.3 }], [8, { br: 1.5, qy: 1.05, qx: .96 }], [10, { br: 2.2, qy: 1.2, qx: .88, fa: -2.35, fl: 2.1, fw: .62 }], [23, { br: 2.2, qy: 1.24, qx: .86, fa: -2.35, fl: 2.1, fw: .62 }], [27, { br: 5.4, qy: .8, qx: 1.14 }], [31, { br: TURN, qy: .82, qx: 1.14 }], [38, { br: TURN }]],
   adash: [[0, { qy: .8, qx: 1.14 }], [3, { br: 1.3, qy: 1.12, qx: .9, fa: -2.35, fl: 2.1, fw: .62 }], [6, { br: 1.42, qy: 1.3, qx: .8, fa: -2.35, fl: 2.1, fw: .62 }], [13, { br: 1.42, qy: 1.26, qx: .82, fa: -2.35, fl: 2.1, fw: .62 }], [17, { br: .2, qy: .92, qx: 1.08, hr: -.3 }], [22, {}]],
   cut: [[0, {}], [8, { qy: .66, qx: 1.24, hr: -.2, bend: -.1 }], [13, { qy: .7, qx: 1.2, br: .15, hr: .2 }], [15, { bend: .4, hr: 1.5, hl: 1.55, hx: 12, hw: .9, qy: .7, qx: 1.26, fa: -.5, fl: 2, fw: .55 }], [24, { bend: .32, hr: 1.15, hl: 1.25, hx: 9, qy: .72, qx: 1.22, fa: -.6, fl: 1.4, fw: .7 }], [40, { bend: .3, hr: 1.1, hl: 1.2, hx: 8, qy: .74, qx: 1.2, fa: -.6, fl: 1.2 }], [50, { bend: -.05, hr: -.15, qy: 1.05, qx: .96 }], [62, {}]],
-  zig: [[0, {}], [9, { qy: .62, qx: 1.28 }], [13, { qy: .74, qx: 1.18 }], [14, { br: 1, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [54, { br: PI, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [56, { br: PI, qy: .72, qx: 1.22, fa: -1.6, fl: 1.4, by: -14 }], [61, { br: 5.3, qy: .9, qx: 1.08, by: -30 }], [66, { br: TURN, qy: .8, qx: 1.16 }], [72, { br: TURN, qy: 1.06, qx: .97 }], [80, { br: TURN }]],
+  zig: [[0, {}], [9, { qy: .62, qx: 1.28 }], [13, { qy: .74, qx: 1.18 }], [14, { br: 1, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [62, { br: PI, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [64, { br: PI, qy: .72, qx: 1.22, fa: -1.6, fl: 1.4, by: -14 }], [69, { br: 5.3, qy: .9, qx: 1.08, by: -30 }], [74, { br: TURN, qy: .8, qx: 1.16 }], [80, { br: TURN, qy: 1.06, qx: .97 }], [88, { br: TURN }]],
   clone: [[0, {}], [14, { qy: .7, qx: 1.2 }], [20, { qy: 1.16, qx: .88 }], [26, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [88, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [93, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [104, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [110, { bend: .3, hr: 1, qy: .76, qx: 1.18 }], [122, { hr: -.1 }], [132, {}]]
 };
 G_ANIM.a3 = G_ANIM.a1;
@@ -94,7 +94,7 @@ const G_FACE = {
   s1: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s2: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s3: [[0, 'cut'], [13, 'calm']], s4: [[0, 'aim'], [5, 'wild'], [14, 'calm']], s5: [[0, 'aim'], [6, 'wild'], [18, 'wink']],
   rise: [[0, 'aim'], [6, 'up'], [26, 'calm']], whirl: [[0, 'aim'], [8, 'spin'], [36, 'wink']], dart: [[0, 'aim'], [5, 'cut'], [11, 'calm']], slip: [[0, 'aim'], [21, 'wink']], blink: [[0, 'aim'], [4, 'shut'], [12, 'calm'], [16, 'wink']],
   a1: [[0, 'cut']], a2: [[0, 'cut']], a3: [[0, 'cut']], a4: [[0, 'aim'], [5, 'spin'], [17, 'calm']], dive: [[0, 'aim'], [7, 'spin'], [26, 'aim'], [32, 'wink']], adash: [[0, 'aim'], [3, 'cut'], [17, 'calm']],
-  cut: [[0, 'shut'], [12, 'cut'], [19, 'shut'], [44, 'wink']], zig: [[0, 'shut'], [12, 'cut'], [44, 'down'], [52, 'wild'], [58, 'shut'], [68, 'wink']], clone: [[0, 'shut'], [20, 'cut'], [106, 'shut'], [120, 'wink']]
+  cut: [[0, 'shut'], [12, 'cut'], [19, 'shut'], [44, 'wink']], zig: [[0, 'shut'], [12, 'cut'], [52, 'down'], [60, 'wild'], [66, 'shut'], [76, 'wink']], clone: [[0, 'shut'], [20, 'cut'], [106, 'shut'], [120, 'wink']]
 };
 G_FACE.dart5 = [[0, 'aim'], [5, 'cut'], [14, 'strain'], [28, 'calm']];
 const G_IDLE = { calm: 'g_calm', blink: 'g_shut', win: 'g_happy', brace: 'g_guard' };
@@ -112,8 +112,8 @@ function gPose(e) {
     p.turn = gTurn(m, t);
     if (m === 'dive' && t >= 10 && t < 24) p.turn = e.age * .75;      // 俯衝多久就轉多久
     if (m === 'zig' && t >= ZIG.at[0] && t < ZIG.hit) {      // 頭朝著這一段的方向；到最高點後翻身，頭朝下
-      const i = zigSeg(t), [a, b] = [ZIG.path[i], ZIG.path[i + 1]], q = clamp((t - 44) / 6, 0, 1); p.br = Math.atan2(Math.abs(b[0] - a[0]), b[1] - a[1]);
-      if (i === 3 && q) { p.br = lerp(.3, PI, smooth(q)); p.qy = lerp(p.qy, .95, Math.sin(PI * q)); p.qx = lerp(p.qx, .95, Math.sin(PI * q)); }
+      const i = zigSeg(t), [a, b] = [ZIG.path[i], ZIG.path[i + 1]], q = clamp((t - 52) / 6, 0, 1); p.br = Math.atan2(Math.abs(b[0] - a[0]), b[1] - a[1]);
+      if (i === ZIG.last - 1 && q) { p.br = lerp(p.br, PI, smooth(q)); p.qy = lerp(p.qy, .95, Math.sin(PI * q)); p.qx = lerp(p.qx, .95, Math.sin(PI * q)); }
     }
   } else {
     p = { ...GPOSE, ...basePose(e) }; p.fa = p.lr * 1.1; p.lr *= .25; p.fl = p.ls; p.ls = 1;      // 平常的姿勢沿用香菜布丁，晃動改由蒜苗葉來做
@@ -256,8 +256,8 @@ function gLens(g, x0, y0, x1, y1, thick) {
 // 蒜影連閃的刀光：走過的每一段都留一道，越來越細，最後一劈落地後一起消失
 function gZigBlades(g, h, t) {
   const k = laneScale(h.z), out = clamp((t - ZIG.hit) / 12, 0, 1), at = ([x, y]) => [x - G.cam, groundY(h.z) - (y + 44) * k];
-  for (let i = 0; i < 5; i++) if (t >= ZIG.at[i]) {
-    const [x0, y0] = at(zigPoint(h, i)), [x1, y1] = at(zigPoint(h, i + 1)), u = zigGo(i, t), end = i === 4;
+  for (let i = 0; i <= ZIG.last; i++) if (t >= ZIG.at[i]) {
+    const [x0, y0] = at(zigPoint(h, i)), [x1, y1] = at(zigPoint(h, i + 1)), u = zigGo(i, t), end = i === ZIG.last;
     gLens(g, x0, y0, lerp(x0, x1, u), lerp(y0, y1, u), (end ? 15 : 11) * k * Math.max(.3, 1 - (t - ZIG.at[i]) / (end ? 16 : 10)) * (1 - out));
   }
 }
@@ -301,7 +301,7 @@ function gStart(h, name) {
   if (name === 'adash') { h.airDashed = true; h.dodgeReq = 0; h.inv = Math.max(h.inv, 14); fx('ring', { x: h.x - h.face * 30, y: h.y + 40, z: h.z, r: 46, life: 12, color: '#d9f59a' }); }
   if (MOVES[name].cost > 20) { h.vx = 0; h.inv = Math.max(h.inv, MOVES[name].dur - 6); Input.rumble(400, .5); }
   if (name === 'cut') G.dark = 48;
-  if (name === 'zig') { G.dark = 60; h.caught = []; }
+  if (name === 'zig') { G.dark = 68; h.caught = []; }
   if (name === 'clone') { const [L, R] = bounds(); h.center = clamp(h.x + h.face * CLONE.ahead, L + 60, R - 60); G.dark = 100; }
 }
 // 空中衝刺：閃躲鍵在空中的用法，每次離地一次，不用能量
@@ -377,15 +377,15 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       return true;
     }
     case 'zig': {
-      const { at, hit, lift, reach } = ZIG; h.vx = 0; if (t < at[0]) return true;
+      const { at, hit, lift, reach, last } = ZIG; h.vx = 0; if (t < at[0]) return true;
       if (t <= hit) {
         const i = zigSeg(t), p = zigPoint(h, i), q = zigPoint(h, i + 1), u = zigGo(i, t);
         if (t === at[i]) {                       // 每一段出發：沿路留下殘影
-          h.face = i < 4 ? Math.sign(q[0] - p[0]) || h.dir0 : h.dir0; Sound.play('blink'); Sound.play(i < 4 ? 'swing' : 'swingBig'); shake(4);
+          h.face = i < last ? Math.sign(q[0] - p[0]) || h.dir0 : h.dir0; Sound.play('blink'); Sound.play(i < last ? 'swing' : 'swingBig'); shake(4);
           for (let n = 0; n < 2; n++) fx('ghost', { x: lerp(p[0], q[0], .2 + n * .35), y: lerp(p[1], q[1], .2 + n * .35), z: h.z, life: 13, a: .5, flat: 1, e: { ...h } });
           if (!i) { gWord(h, '蒜影連閃！', 300, { x: h.x0 - h.dir0 * 190, vy: .2, size: 42 }); fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 18 }); }
         }
-        if (i === 3 && t === 46) h.face = h.dir0;
+        if (i === last - 1 && t === 54) h.face = h.dir0;
         h.x = lerp(p[0], q[0], u); h.y = Math.max(0, lerp(p[1], q[1], u)); h.vy = h.y > 0 ? GRAV : 0;
         const near = o => {                      // 離這一段刀光夠近
           const x = (o.x - p[0]) / k, y = o.y + o.h / 2 - p[1] - 44, dx = (q[0] - p[0]) / k, dy = q[1] - p[1], v = clamp((x * dx + y * dy) / (dx * dx + dy * dy), 0, 1);
@@ -395,13 +395,13 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
         if (t === at[i] + 2) for (const f of G.foes) {
           const held = h.caught.includes(f); if (f.hp <= 0 || !held && !near(f)) continue;
           if (f.state === 'getup') setState(f, 'hurt');
-          const side = i < 4 ? h.face : Math.sign(f.x - h.x) || h.dir0;
-          if (i === 4) { strike(f, f.y > 60 ? { ...m.end, launch: [2, -22] } : m.end, side, h.x, true); fx('star', { x: f.x, y: f.y + 50, z: f.z, r: 62, life: 15, color: '#d9f59a', rot: 0 }); }
+          const side = i < last ? h.face : Math.sign(f.x - h.x) || h.dir0;
+          if (i === last) { strike(f, f.y > 60 ? { ...m.end, launch: [2, -22] } : m.end, side, h.x, true); fx('star', { x: f.x, y: f.y + 50, z: f.z, r: 62, life: 15, color: '#d9f59a', rot: 0 }); }
           else if (strike(f, m, side, h.x, true) && !held && f.hp > 0 && !f.d.armor && f.state !== 'dead') { launch(f, 0, 6); h.caught.push(f); }      // 榴槤太重帶不上去
         }
-        if (i < 4) h.caught.forEach((f, n) => {   // 打到的敵人跟著刀光越帶越高
+        if (i < last) h.caught.forEach((f, n) => {   // 打到的敵人跟著刀光越帶越高
           if (f.hp <= 0) return; if (f.state !== 'air') setState(f, 'air');
-          f.x = lerp(f.x, zigPoint(h, 4)[0] + [0, 26, -26, 50, -50][n % 5], .22); f.y = Math.max(1, lerp(f.y, lift[i] + n % 3 * 16, .3)); f.vx = 0; f.vy = GRAV;
+          f.x = lerp(f.x, zigPoint(h, last)[0] + [0, 26, -26, 50, -50][n % 5], .22); f.y = Math.max(1, lerp(f.y, lift[i] + n % 3 * 16, .3)); f.vx = 0; f.vy = GRAV;
         });
         if (t === hit) { h.y = 0; h.vy = 0; h.jumps = 0; shake(16); G.flash = 4; Sound.play('slam'); Input.rumble(200, .8); for (const r of [150, 95]) fx('ring', { x: h.x, y: 2, z: h.z, r, life: 20, flat: 1, color: '#d9f59a' }); for (const d of [-1, 1]) fx('puff', { x: h.x + d * 40, y: 5, z: h.z, r: 20, life: 20, vx: d * 3 }); }
       }
