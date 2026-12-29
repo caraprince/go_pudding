@@ -154,7 +154,7 @@ function stepFx(frozen) {
 
 function stepStage() {
   // 跳得比畫面還高時，鏡頭跟著往上
-  G.camY = lerp(G.camY, Math.max(0, (G.hero.y + 175) * laneScale(G.hero.z) - groundY(G.hero.z)), .22);
+  G.camY = lerp(G.camY, Math.max(0, (G.hero.y + (G.hero.state === 'atk' && G.hero.move === 'zig' && G.hero.y > 0 ? 330 : 175)) * laneScale(G.hero.z) - groundY(G.hero.z)), .22);
   if (G.camY < .3) G.camY = 0;
   if (G.practice) { stepPractice(); return; }
   const h = G.hero, z = ZONES[G.zone];
@@ -471,7 +471,7 @@ function stepAttack(h, dir) {
   }
   // 接下一招
   const b = h.buf?.a;
-  if (b && h.state === 'atk' && !['tornado', 'storm', 'upper', 'giant', 'cut', 'drill', 'clone'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
+  if (b && h.state === 'atk' && !['tornado', 'storm', 'upper', 'giant', 'cut', 'zig', 'clone'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
     if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || m.lift || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch' || m.lift; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
     else if (t >= m.next || (MOVES[b]?.cost && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
   }
