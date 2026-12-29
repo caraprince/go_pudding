@@ -283,7 +283,7 @@ function nextMove(h, a) {                         // 目前狀態按下 a 會出
 function dodge(h, dir) {                          // 沒推方向就往後閃，臉還是朝著敵人
   const d = dir || -h.face;
   if (dir) h.face = dir;
-  setState(h, 'dodge'); h.vx = d * HERO.dodge; h.inv = Math.max(h.inv, HERO.dodgeInv); h.dodgeReq = 0; h.dodgeCool = HERO.dodgeT + 10; h.buf = null; h.flow = h.running ? 1 : 0; h.running = false;
+  setState(h, 'dodge'); h.vx = d * h.s.dodge; h.inv = Math.max(h.inv, HERO.dodgeInv); h.dodgeReq = 0; h.dodgeCool = HERO.dodgeT + 10; h.buf = null; h.flow = h.running ? 1 : 0; h.running = false;
   Sound.play('slide'); fx('puff', { x: h.x - d * 20, y: 6, z: h.z, r: 16, life: 16 }); did('dash');
 }
 

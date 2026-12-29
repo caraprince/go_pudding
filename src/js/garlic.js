@@ -4,7 +4,7 @@
 // 蒜頭布丁（速度型）：能力、招式、動作、判定和特效。目前只在練習模式出場，h.who 是 'garlic' 時用這裡的規則。
 // 外形沿用 art.js 的史萊姆，換上糖漿（IMG.gglaze）、蒜頭（IMG.bulb）和蒜苗葉（IMG.sprout）。
 
-const SWIFT = { ...HERO, hp: 90, walk: 5.6, run: 10.5, gain: 2.2, fade: .012 };      // fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢
+const SWIFT = { ...HERO, hp: 90, walk: 5.6, run: 10.5, dodge: 19.5, gain: 2.2, fade: .012 };      // dodge 閃躲的初速，另外兩隻是 13，距離跟著等比例變長；fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢
 
 /* 欄位跟 MOVES 一樣。quick 出招中隨時可以用閃躲取消；both 前後都打得到，敵人往外飛 */
 Object.assign(MOVES, {
@@ -31,7 +31,8 @@ Object.assign(MOVES, {
 });
 const G_COMMANDS = [['clone', 'UDBF'], ['cut', 'FF'], ['drill', 'DU']];
 const DART = { max: 5, from: 46, y: 46, far: 235, v: 15 };              // 飛鏢最多幾發、從哪裡射出、飛多遠（約三個身長）、多快
-const BLINK = { far: 232, at: 9 };                                      // 蒜影步移動多遠、第幾格換位置
+const dodgeFar = v => { let x = 0; for (let t = 0; t < 40; t++) x += v *= t > HERO.dodgeT ? .65 : t > 9 ? .86 : .97; return x; };      // 初速 v 的閃躲會滑多遠，照 stepHero 的減速算
+const BLINK = { far: 2 * dodgeFar(SWIFT.dodge), at: 9 };                // 蒜影步移動多遠（閃躲的兩倍，會跟著閃躲一起變）、第幾格換位置
 const SLIP = { far: 235, from: 4, to: 21 }, slipRun = t => easeOut(clamp((t - SLIP.from) / (SLIP.to - SLIP.from), 0, 1));
 const DIVE = { vx: 13.5, vy: 14.5 };                                    // 俯衝往前、往下的速度
 const CUT = { far: 330, from: 14, to: 58, end: 66, high: [14, 44, 4, 56, 24] };      // 連斬來回的距離、第幾格開始和結束、最後一下、五趟各自的高度
@@ -318,8 +319,8 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
     case 'blink':
       h.vx = 0; if (h.y > 0 && t < 14) h.vy = GRAV;      // 空中瞬移時高度不變
       if (t === BLINK.at) {
-        const [L, R] = bounds(), x = clamp(h.x + h.face * BLINK.far * k, L, R);
-        for (let i = 0; i < 4; i++) fx('ghost', { x: lerp(h.x, x, i / 4), y: h.y, z: h.z, life: 12 + i * 3, a: .4 + i * .1, flat: 1, e: { ...h, t: 3 } });
+        const [L, R] = bounds(), x = clamp(h.x + h.face * BLINK.far, L, R);
+        for (let i = 0; i < 6; i++) fx('ghost', { x: lerp(h.x, x, i / 6), y: h.y, z: h.z, life: 12 + i * 2, a: .35 + i * .08, flat: 1, e: { ...h, t: 3 } });
         gPass(h, h.x, x); h.x = x; burst(x, h.y + 50, h.z, 7, gGreen, 5);
       }
       return true;
