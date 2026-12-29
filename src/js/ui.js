@@ -289,12 +289,20 @@ const Menu = {
     if (Input.capture) { if (Input.clicks.length) Input.capture = null; return; }
     if (m.t < 8) return;
     const move = (P.down ? 1 : 0) - (P.up ? 1 : 0), side = (P.right ? 1 : 0) - (P.left ? 1 : 0);
-    if (move) { m.i = (m.i + move + items.length) % items.length; Sound.play('move'); }
-    if (side) { if (m.name === 'keys') m.col = side > 0 ? 1 : 0; else items[m.i].side?.(side); Sound.play('move'); }
+    if (m.name === 'who') this.pickHero(m, items.length - 1, move, side);
+    else if (move) { m.i = (m.i + move + items.length) % items.length; Sound.play('move'); }
+    if (side && m.name !== 'who') { if (m.name === 'keys') m.col = side > 0 ? 1 : 0; else items[m.i].side?.(side); Sound.play('move'); }
     const act = it => { Sound.play('ok'); it.a ? this.bindRow(m, it.a) : it.go(); };
     for (const c of Input.clicks) { const r = this.hot.find(r => c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h); if (r) { m.i = r.i; if (r.col !== undefined) m.col = r.col; act(items[r.i]); return; } }
     if (P.ok) act(items[m.i]);
     else if ((P.back || (P.pause && m.name === 'pause')) && !['title', 'win', 'lose'].includes(m.name)) { Sound.play('move'); this.close(); }
+  },
+
+  // 角色選擇：左右選角色，上下在角色列和「返回」之間切換；n 是角色數，也是「返回」的位置
+  pickHero(m, n, move, side) {
+    if (m.i < n) m.hero = m.i;                       // 記住選到誰，從「返回」回來時還在同一隻
+    const to = move ? (m.i < n ? n : m.hero || 0) : side && m.i < n ? (m.i + side + n) % n : m.i;
+    if (to !== m.i) { m.i = to; Sound.play('move'); }
   },
 
   draw(g) {
