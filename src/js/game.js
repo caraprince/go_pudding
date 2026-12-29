@@ -21,7 +21,7 @@ const MOVES = {
   al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
   al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
   al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
-  ah: { dur: 999, act: [9, 999], box: [-15, 105, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 999, snd: 'swingBig', arc: [16, 30, 78, -1.1, 1.4] },
+  ah: { dur: 999, act: [9, 999], box: [-90, 90, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 999, snd: 'swingBig' },
   slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
   pogo: { dur: 999, act: [3, 999], box: [-34, 40, -34, 24], dmg: 6, kb: .6, air: 1, stop: 4, next: 999, snd: 'swing' },
   roll: { dur: 42, act: [6, 34], box: [-50, 62, 0, 100], dmg: 6, launch: [7, 6], power: 2, rehit: 9, stop: 4, next: 38, dash: 8.6, snd: 'swingBig' },
@@ -277,6 +277,7 @@ function jump(h, dir) {
 function stepJelly(h) {
   const push = clamp((h.vx - (h.wasVx || 0)) * h.face, -7, 7); h.wasVx = h.vx;
   h.squashV = ((h.squashV || 0) - h.squash * .15) * .86; h.squash += h.squashV;
+  h.slam = h.slam > .03 ? h.slam * .86 : 0;
   h.swayV = ((h.swayV || 0) - (h.sway || 0) * .11 - push * .02) * .87; h.sway = clamp((h.sway || 0) + h.swayV, -.6, .6);
 }
 
@@ -359,7 +360,7 @@ function stepHero(h) {
         Sound.play('hitBig'); shake(5);
       } else {
         Sound.play('land'); fx('puff', { x: h.x, y: 4, z: h.z, r: 14, life: 14 });
-        if (h.state === 'atk') { if (h.move === 'ah') { for (const f of G.foes) if (!h.hits.has(f.id) && Math.abs(f.z - h.z) < .55 && overlap(h, MOVES.ah.box, f)) strike(f, MOVES.ah, h.face, h.x); shake(7); fx('ring', { x: h.x, y: 2, z: h.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); Sound.play('slam'); } setState(h, 'free'); h.vx *= .3; }
+        if (h.state === 'atk') { if (h.move === 'ah') { h.slam = 1; h.squash = .9; for (const f of G.foes) if (!h.hits.has(f.id) && Math.abs(f.z - h.z) < .55 && overlap(h, MOVES.ah.box, f)) strike(f, MOVES.ah, Math.sign(f.x - h.x) || h.face, h.x); shake(7); fx('ring', { x: h.x, y: 2, z: h.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); Sound.play('slam'); } setState(h, 'free'); h.vx *= .3; }
       }
     }
   }
@@ -396,6 +397,7 @@ function stepAttack(h, dir) {
   else if (h.y <= 0) h.vx = m.push && t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
   else h.vx = lerp(h.vx, dir * 3, h.move === 'copter' ? .1 : .04);
 
+  if (h.move === 'ah' && t === m.act[0]) { Sound.play(m.snd); fx('ghost', { x: h.x, y: h.y, z: h.z, life: 10, flat: 1, e: { ...h } }); }
   if (m.trail && (m.sweep ? m.sweep.some(w => w[0] === t) : t === m.act[0])) Sound.play(m.snd);
   if (t === m.act[0] && m.arc) { Sound.play(m.snd); fx('arc', { follow: h, x: 0, y: 0, z: h.z, face: h.face, arc: m.arc, rev: m.rev, life: 11, big: m.stop > 7 }); }
   if (m.thud && t === m.thud) { shake(6); fx('ring', { x: h.x + h.face * 70, y: 2, z: h.z, r: 60, life: 16, flat: 1, color: '#ffd98a' }); Sound.play('land'); }
@@ -405,7 +407,7 @@ function stepAttack(h, dir) {
   const part = m.sweep?.find(w => t >= w[0] && t <= w[1]), box = m.sweep ? part?.[2] : m.box, hit = part?.[3] ? { ...m, ...part[3] } : m;
   if (box && t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
-    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
+    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep || h.move === 'ah' ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
       if (m.kick && !h.hits.size) fx('word', { s: '飛踢！', x: h.x + h.face * 20, y: 165, z: h.z, vy: .6, life: 34, color: '#ffd98a' });
       h.hits.set(f.id, t);
     }

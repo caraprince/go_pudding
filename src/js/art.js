@@ -6,11 +6,11 @@
 /* ───── 主角 ───── */
 const HK = 104 / 908;                    // 原圖放大 4 倍的座標 → 遊戲座標
 // 角色分三部分：頭部（焦糖）疊在身體（布丁）上，頭頂接著香菜。攻擊時身體只跟著微微傾斜，由頭部擺動把香菜甩出去
-// 身體：bx by br 整個角色的位移和旋轉；qx qy 壓扁拉長；bend st 底部不動，往前彎多少、拉長幾倍；kick 前面拉出一個圓鈍尖端多少，畫法在 KICK；sting 底部收成尖端多少，畫法在 STING
+// 身體：bx by br 整個角色的位移和旋轉；qx qy 壓扁拉長；bend st 底部不動，往前彎多少、拉長幾倍；kick 前面拉出一個圓鈍尖端多少，畫法在 KICK；sting 底部收成尖端多少，畫法在 STING；press 下半身撐大多少，畫法在 PRESS
 // 頭部：hr 相對身體往前甩的角度；hx hy 離開身體多遠；hl hw 拉長、變寬幾倍
 // 香菜：lr 相對頭頂的方向；ln 香菜莖伸多長；lx ly 額外的位移；ls 大小；lf 水平翻轉
 // spin 繞著自己轉的角度（turn 只轉臉和焦糖）；flat 是 1 時香菜固定在 LEVEL 的高度水平繞圈，rise 再高多少、far 再伸遠多少
-const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, kick: 0, sting: 0, hr: 0, hx: 0, hy: 0, hl: 1, hw: 1, spin: 0, flat: 0, rise: 0, far: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1 };
+const POSE = { bx: 0, by: 0, br: 0, qx: 1, qy: 1, bend: 0, st: 1, kick: 0, sting: 0, press: 0, hr: 0, hx: 0, hy: 0, hl: 1, hw: 1, spin: 0, flat: 0, rise: 0, far: 0, lx: 0, ly: 0, ln: 0, lr: 0, ls: 1, lf: 1 };
 // 地面的招式都是：頭往後仰蓄力 → 往前甩，香菜最後才到 → 彈回來多晃一下。甩到底的時間要對上 MOVES 的 act，打中停格時才好看
 const HERO_ANIM = {
   l1: [[0, { bend: -.1, hr: -.25 }], [3, { bend: -.26, st: 1.06, hr: -.95, hl: 1.25, hx: -6, lr: -.3, ln: 6, ls: 1.35 }], [5, { bend: .15, hr: .5, hl: 1.5, hx: 6, hy: -6, lr: -.5, ln: 14, ls: 1.5 }], [7, { bend: .4, hr: 1.7, hl: 1.7, hx: 18, hy: 2, hw: .86, lr: .5, ln: 30, ls: 1.55 }], [10, { bend: .42, hr: 1.9, hl: 1.5, hx: 17, hy: 4, hw: .88, lr: .8, ln: 24, ls: 1.5 }], [15, { bend: -.12, hr: -.4, hl: .92, lr: -.4 }], [19, { hr: .14, lr: .15 }], [24, {}]],
@@ -22,7 +22,8 @@ const HERO_ANIM = {
   al1: [[0, { br: -.15, hr: -.65, lr: -.5 }], [3, { br: .15, bend: .25, hr: 1.1, hl: 1.6, hx: 14, hw: .88, lr: .2, ln: 16, ls: 1.45 }], [9, { br: .15, bend: .3, hr: 1.65, hl: 1.4, hx: 14, hy: 3, hw: .9, lr: .4, ln: 10, ls: 1.4 }], [16, {}]],
   al2: [[0, { br: .15, bend: .2, hr: 1.6, hl: 1.2, hx: 12, lr: .3, ls: 1.3 }], [4, { hr: .5, hl: 1.7, hx: 8, hy: -5, hw: .88, lr: .6, ln: 16, ls: 1.55 }], [9, { br: -.1, bend: -.2, hr: -.95, hl: 1.35, hx: -6, lr: .1, ln: 6, ls: 1.4 }], [16, {}]],
   al3: [[0, { br: -.3, hr: -.65, lr: -.4 }], [5, { br: 2.6, by: -10, hr: -.6, hl: 1.3, lr: -.3, ln: 8, ls: 1.6 }], [10, { br: 6.45, bend: .3, bx: 8, hr: 1.15, hl: 1.8, hx: 14, hw: .86, lr: .2, ln: 18, ls: 1.8 }], [14, { br: 6.45, bend: .3, bx: 8, hr: 1.45, hl: 1.45, hx: 12, hw: .9, lr: .3, ln: 8, ls: 1.6 }], [22, { br: 6.283 }]],
-  ah: [[0, { br: -.1, hr: -.4, by: -4 }], [7, { br: -.25, by: -14, bend: -.25, hr: -1.35, hl: 1.4, hx: -12, lr: -.5, ls: 1.6 }], [10, { br: .3, bend: .42, by: -10, hr: 1.7, hl: 1.9, hx: 18, hw: .86, lr: .1, ln: 20, ls: 1.95 }], [34, { br: .3, bend: .45, by: -10, hr: 1.9, hl: 1.7, hx: 18, hy: 3, hw: .87, lr: .05, ln: 14, ls: 1.85 }]],
+  // 下砸：頭保持直立，先往上拉長，再把身體下半撐大往下壓
+  ah: [[0, { by: -2 }], [6, { by: -14, qy: 1.14, qx: .92, ls: 1.1 }], [8, { by: -14, qy: 1.16, qx: .92, press: .1, ls: 1.15 }], [11, { press: 1.12, qy: 1.02, ln: 5, ls: 1.35 }], [15, { press: .94, ln: 3, ls: 1.3 }], [19, { press: 1, ln: 3, ls: 1.3 }]],
   // 跑動攻擊：飛踢。身體往後仰，前面拉出一個圓鈍的尖端踢出去
   slide: [[0, { br: .2, qy: .87, qx: 1.13, lr: -.7 }], [2, { br: -.2, by: -8, qy: .84, qx: 1.1, hr: -.3, lr: -.5 }], [4, { br: -.5, by: -22, qy: 1.08, kick: .95, hr: -.45, lr: -.4, ls: 1.2 }], [7, { br: -.55, bx: 4, by: -26, qy: 1.12, qx: .98, kick: 1.1, hr: -.5, hl: 1.12, lr: -.5, ls: 1.2 }], [19, { br: -.5, bx: 4, by: -20, qy: 1.1, qx: .98, kick: 1, hr: -.35, lr: -.4, ls: 1.15 }], [23, { br: -.25, by: -7, kick: .2, hr: .15, lr: -.1 }], [26, { br: -.05, qy: .88, qx: 1.1, hr: .3, lr: .3 }], [29, { qy: 1.04, qx: .97, lr: .1 }], [32, {}]],
   twister: [[0, { hr: .1 }], [8, { bend: -.2, hr: -.95, hl: 1.2, hx: -8, lr: -.5, ls: 1.35, qy: .95, qx: 1.05 }], [13, { bend: .34, hr: 1.2, hl: 1.45, hx: 15, hw: .9, lr: .1, ln: 6, ls: 1.5 }], [50, { bend: .3, hr: 1.15, hl: 1.4, hx: 13, hw: .9, lr: .1, ln: 5, ls: 1.5 }], [57, { bend: -.1, hr: -.35, lr: -.3 }], [66, {}]],
@@ -42,7 +43,7 @@ function slidePose(u, T) {
 }
 
 // 出招時的軟彈：蓄力時壓扁，打出去時拉長，收招時來回彈幾下。負的是壓扁
-const JELLY = { l1: 1, l2: .8, l3: 1, finish: .9, launch: 1.2, h: 1.3, al1: .8, al2: .8, al3: .7, ah: 1, slide: .5, twister: .8 };
+const JELLY = { l1: 1, l2: .8, l3: 1, finish: .9, launch: 1.2, h: 1.3, al1: .8, al2: .8, al3: .7, ah: .7, slide: .5, twister: .8 };
 function jellyOf(move, t) {
   const [a, b] = MOVES[move].act, end = Math.min(b, a + 12);
   if (t < a) return -.17 * Math.sin(Math.PI * clamp(t / a, 0, 1) ** .8);
@@ -54,6 +55,7 @@ function heroPose(e) {
   const p = basePose(e), lying = ['air', 'down', 'dead', 'getup'].includes(e.state), move = e.state === 'atk' && JELLY[e.move];
   const q = Math.max(.6, 1 - .26 * (e.squash || 0) + (move ? move * jellyOf(e.move, e.t) : 0)), s = lying ? 0 : (e.sway || 0) * (move ? .5 : 1);
   p.qy *= q; p.qx *= q ** -.75;
+  p.press = Math.max(p.press, e.slam || 0); p.sink = clamp(e.y / 40, 0, 1);      // 快到地面時不再往下撐，才不會陷進地裡
   p.bend += s * .45; p.hr += s * .9; p.lr += s * .8;
   return p;
 }
@@ -287,6 +289,8 @@ const HEAD_RIM = [[392, 440], [378, 512], [342, 594], [290, 660], [222, 714], [1
 const SLIME = { rays: 144, dots: 76, melt: .64, round: 11, turn: .27, ink: 3.3 };      // rays 量幾個方向，dots 曲線幾個點，melt 凹處填平多少，round 磨圓幾次，turn 相鄰兩段最多轉多少，ink 外框粗細
 // 飛踢往前、蜻蜓點水往下，各拉出一個圓鈍的尖端：long 多長，r 尖端多圓
 const KICK = { long: 80, y: -27, r: 18 }, STING = { long: 50, r: 14 };
+// 下砸時下半身撐成又寬又重的一團：w 一半多寬，h 一半多高，down 往下多出多少
+const PRESS = { w: 80, h: 31, down: 14 };
 // 把 [離中線多遠, 離底部多高] 排到彎曲的 pts 上；low 是 pts[0] 的高度，step 是每片多高
 function alongStrip(rim, pts, low, step, grow = 0) {
   const n = pts.length - 1, side = [[], []];
@@ -296,7 +300,7 @@ function alongStrip(rim, pts, low, step, grow = 0) {
   }
   return [...side[1], ...side[0].reverse()];
 }
-const ring = (x, y, r) => Array.from({ length: 14 }, (_, i) => [x + Math.cos(i / 7 * Math.PI) * r, y + Math.sin(i / 7 * Math.PI) * r]);
+const ring = (x, y, r, h = r) => Array.from({ length: 20 }, (_, i) => [x + Math.cos(i / 10 * Math.PI) * r, y + Math.sin(i / 10 * Math.PI) * h]);
 function hullOf(P) {
   P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = Q => { const h = []; for (const q of Q) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (q[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (q[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(q); } h.pop(); return h; };
@@ -322,6 +326,7 @@ function slime(p, body, head) {
   const c = Math.cos(p.br), n = Math.sin(p.br), mid = body[Math.round(SPINE * .4)];
   if (p.kick > .05) for (const k of [.45, 1]) { const x = 34 * p.qx + (KICK.long * k + 12 - KICK.r) * p.kick, y = KICK.y; shapes.push(ring(x * c + 0 * n, y - x * n * .8, lerp(27, KICK.r, k))); }      // 身體往後仰，尖端還是往正前方
   if (p.sting > .03) for (const k of [.4, 1]) shapes.push(ring(0, (STING.long * k - STING.r) * p.sting + (1 - p.sting) * -20, lerp(26, STING.r, k)));
+  if (p.press > .03) { const h = PRESS.h * Math.min(1, p.qy); shapes.push(ring(0, PRESS.down * p.press * p.sink - h, lerp(44, PRESS.w, p.press) * p.qx, h)); }
   const near = reach(shapes, mid.x, mid.y), far = reach([hullOf(shapes.flat())], mid.x, mid.y);
   let P = Array.from(near, (r, i) => { const a = i / SLIME.rays * Math.PI * 2, d = lerp(r, far[i], SLIME.melt); return [mid.x + Math.cos(a) * d, mid.y + Math.sin(a) * d]; });
   // 沿著曲線重新等距離取點，再和左右的點平均幾次，折角就變成圓弧
