@@ -62,23 +62,24 @@ const STAGE_END = 2900 + VW;
 // 練習模式：畫面不捲動，敵人倒了就補。設定在暫停選單
 const PRACTICE_KINDS = [['全部', ['spoon', 'spoon', 'spoon', 'chili', 'chili', 'durian']], ['湯匙兵', ['spoon']], ['辣椒弟', ['chili']], ['榴槤大叔', ['durian']], ['榴槤大王', ['boss']]];
 const PRACTICE_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
-const Practice = { kind: 0, count: 3, hit: true, ...store.get('practice', {}), save() { store.set('practice', { kind: this.kind, count: this.count, hit: this.hit }); } };
+const Practice = { who: 'herb', kind: 0, count: 3, hit: true, ...store.get('practice', {}), save() { store.set('practice', { who: this.who, kind: this.kind, count: this.count, hit: this.hit }); } };
 
 let uid = 1;
 const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], time: 0 };
 
 /* ───── 開局 ───── */
-function newHero() {
-  return { id: uid++, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: HERO.hp, hpMax: HERO.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
+function newHero(who = 'herb') {                  // who：herb 香菜布丁、egg 皮蛋布丁；s 是這個角色的能力
+  const s = who === 'egg' ? WARRIOR : HERO;
+  return { id: uid++, who, s, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: s.hp, hpMax: s.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
 }
-function startGame(zone = 0, keep = null) {
-  G.hero = newHero();
+function startGame(zone = 0, keep = null, who) {
+  G.hero = newHero(who);
   G.foes = []; G.shots = []; G.fx = []; G.items = [];
   G.zone = zone; G.wave = -1; G.locked = false; G.waveWait = 0;
   G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam; G.camY = 0;
   if (zone) { G.hero.x = G.cam + 200; G.hero.mp = 60; }
   G.shake = 0; G.stop = 0; G.slow = 0; G.flash = 0; G.dark = 0;
-  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0; G.tornado = G.storm = null;
+  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0; G.tornado = G.storm = G.quake = G.giant = null;
   G.stat = keep || { time: 0, taken: 0, best: 0, retry: 0, ko: 0 };
   G.hint = zone ? HINTS.length : 0; G.hintT = 0;
   G.mode = 'play'; G.practice = false;
@@ -86,7 +87,7 @@ function startGame(zone = 0, keep = null) {
 }
 
 function startPractice() {
-  startGame();
+  startGame(0, null, Practice.who);
   G.practice = G.locked = true; G.hero.x = VW / 2; G.hint = HINTS.length; G.waveWait = 20;
 }
 function stepPractice() {
@@ -129,6 +130,7 @@ function stepGame() {
   stepHero(h);
   if (G.tornado) stepTornado(G.tornado);
   if (G.storm) stepStorm(G.storm);
+  if (G.quake && ++G.quake.t > 64) G.quake = null;
   G.foes.forEach(stepFoe);
   G.shots.forEach(stepShot); G.shots = G.shots.filter(s => s.life > 0);
   G.items.forEach(stepItem); G.items = G.items.filter(s => s.life > 0);
@@ -223,7 +225,7 @@ function readHero(h) {
 // 從最後一個方向往回比對。指令有重疊時選能量夠用的那一招，都不夠就選最長的
 function readCommand(log, now, mp) {
   let first = null;
-  for (const [move, seq] of COMMANDS) {
+  for (const [move, seq] of G.hero.who === 'egg' ? W_COMMANDS : COMMANDS) {
     let i = log.length - 1, t = now, gap = COMMAND.last, extra = 0, face = 0, k = seq.length - 1;
     const side = d => d === 'right' ? 1 : d === 'left' ? -1 : 0;
     for (; i >= 0 && k >= 0; i--) {
@@ -246,6 +248,7 @@ function startMove(h, name, dir) {
   setState(h, 'atk'); h.move = name; h.hits = new Map(); h.buf = null; h.landed = false; h.sting = 0; h.pogoOn = null;
   if (dir) h.face = dir;
   if (m.dash) h.vx = h.face * m.dash; else if (h.y <= 0) h.vx = 0;
+  if (h.who === 'egg') wStart(h, name);
   if (name === 'tornado') { h.inv = 120; h.vy = 0; h.y = 0; G.dark = 104; did('magic'); Input.rumble(500, .6); }
   if (name === 'storm') { h.inv = 176; h.vy = 0; h.y = 0; h.running = false; G.dark = 160; did('magic'); Input.rumble(600, .6); }
   if (name === 'finish') did('finish');
@@ -256,6 +259,7 @@ function startMove(h, name, dir) {
 }
 
 function nextMove(h, a) {                         // 目前狀態按下 a 會出什麼招
+  if (h.who === 'egg') return wNext(h, a);
   const air = h.y > 0, m = h.state === 'atk' ? h.move : null;
   if (a === 'tornado' || a === 'twister' || a === 'storm') return air ? null : a;
   if (a === 'magic') return air ? 'copter' : null;
@@ -277,8 +281,8 @@ function dodge(h, dir) {                          // 沒推方向就往後閃，
 
 function jump(h, dir) {
   if (h.y <= 0) { h.vy = HERO.jump; h.y = 1; h.jumps = 1; Sound.play('jump'); fx('ring', { x: h.x, y: 2, z: h.z, r: 34, life: 14, flat: 1, color: '#ffe9c9' }); }
-  else { h.vy = HERO.jump; h.jumps = 2; h.airUsed = false; Sound.play('jump2'); burst(h.x, h.y + 96, h.z, 6, ['#6fcf4a', '#3f9a2c'], 4, { leaf: 1 }); }
-  h.airUsed = false; h.buf = null; h.vx = dir * (h.running ? HERO.run : HERO.walk);
+  else { h.vy = HERO.jump; h.jumps = 2; h.airUsed = false; Sound.play('jump2'); h.who === 'egg' ? burst(h.x, h.y + 10, h.z, 6, ['#ffd98a', '#c9752f'], 4) : burst(h.x, h.y + 96, h.z, 6, ['#6fcf4a', '#3f9a2c'], 4, { leaf: 1 }); }
+  h.airUsed = false; h.buf = null; h.vx = dir * (h.running ? h.s.run : h.s.walk);
   setState(h, 'free');
 }
 
@@ -294,6 +298,7 @@ function stepHero(h) {
   if (h.inv > 0) h.inv--;
   if (h.noMp > 0) h.noMp--;
   if (h.dodgeCool > 0) h.dodgeCool--;
+  if (h.counterT > 0) h.counterT--;
   if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
   stepJelly(h);
   const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
@@ -308,7 +313,7 @@ function stepHero(h) {
 
   // 站著、防禦中，或攻擊打完正在收招時都可以閃躲
   const m = h.state === 'atk' ? MOVES[h.move] : null;
-  if (h.dodgeReq > 0 && ground && !h.dodgeCool && !(h.hop && h.hop.t < h.hop.dur - 3) && (canAct || (m && h.t > Math.min(m.act[1], m.next)))) dodge(h, dir);
+  if (h.dodgeReq > 0 && ground && !h.dodgeCool && !(h.hop && h.hop.t < h.hop.dur - 3) && (canAct || (m && (h.t > Math.min(m.act[1], m.next) || h.move === 'hammer' && h.t <= HAMMER.full)))) dodge(h, dir);
 
   if (h.state === 'free') {
     if (G.mode === 'win' && ground) { setState(h, 'win'); h.vx = 0; return; }
@@ -320,7 +325,7 @@ function stepHero(h) {
     } else if (h.runT > 0) h.runT--;
     if (h.running && ground && (dir ? !h.runT : Math.abs(h.vx) < 2)) h.running = false;      // 放開方向後會再滑一小段
     if (dir) { h.face = dir; if (G.hintT > 70) did('move'); }
-    const sp = dir * (h.running ? HERO.run : HERO.walk);
+    const sp = dir * (h.running ? h.s.run : h.s.walk);
     h.vx = lerp(h.vx, sp, !ground ? .12 : h.running ? (dir ? .2 : .07) : .35);
     if (ground && Math.abs(h.vx) < .2) h.vx = 0;
     if (h.running && ground) {
@@ -333,7 +338,7 @@ function stepHero(h) {
     else if (b) { const n = nextMove(h, b); if (n) startMove(h, n, dir); }
     else if (I.guard) { setState(h, 'guard'); h.running = false; }
   } else if (h.state === 'guard') {
-    h.vx = ground ? h.vx * .7 : lerp(h.vx, dir * HERO.walk * .6, .08);      // 空中防禦時還會順著原本的方向飄
+    h.vx = ground ? h.vx * .7 : lerp(h.vx, dir * h.s.walk * .6, .08);      // 空中防禦時還會順著原本的方向飄
     if (dir && h.t > 6) h.face = dir;
     const b = h.buf?.a;
     if (b === 'jump') { if (ground || h.jumps < 2) jump(h, dir); }
@@ -342,7 +347,7 @@ function stepHero(h) {
     else if (!I.guard && h.t > 8) setState(h, 'free');
   } else if (h.state === 'dodge') {
     // 按著方向和閃躲鍵時直接滑進跑動：速度從閃躲降到跑速就停住，flow 讓姿勢也慢慢換過去
-    const run = I.dash && dir === h.face && h.vx * dir > 0, keep = h.vx * dir > 0 ? dir * (run ? HERO.run : HERO.walk) : 0;
+    const run = I.dash && dir === h.face && h.vx * dir > 0, keep = h.vx * dir > 0 ? dir * (run ? h.s.run : h.s.walk) : 0;
     h.flow = lerp(h.flow, run && h.t > 6 ? 1 : 0, .25);
     h.vx = run && h.t > 4 ? lerp(h.vx, keep, .2) : h.vx * (h.t > 9 ? .86 : .97);
     if (Math.abs(h.vx) < Math.abs(keep)) h.vx = keep;
@@ -378,7 +383,7 @@ function stepHero(h) {
 }
 
 // 蜻蜓點水：空中按住下和輕攻擊，用底部的尖端往下戳，戳到敵人就彈起來，按住就一直戳下去
-const poking = I => I.light && (I.down || I.dip);
+const poking = I => G.hero.who === 'herb' && I.light && (I.down || I.dip);
 function stepPogo(h, dir) {
   if (dir) h.face = dir;
   const on = h.pogoOn;                           // 沒按左右時，會往剛剛戳到的敵人飄過去一點，比較容易連著戳
@@ -400,8 +405,10 @@ function stepPogo(h, dir) {
 function stepAttack(h, dir) {
   if (h.move === 'pogo') { stepPogo(h, dir); return; }
   if (h.y > 0 && MOVES[h.move].air && h.move.startsWith('al') && h.t > 5 && G.mode === 'play' && poking(Input.held)) { startMove(h, 'pogo', dir); return; }
-  const m = MOVES[h.move], t = h.t;
-  if (m.dash) { h.vx *= t > m.act[1] ? .84 : .985; if (h.age % 4 === 0) fx('puff', { x: h.x - h.face * 30, y: 5, z: h.z, r: 12, life: 14 }); }
+  const m = moveOf(h), t = h.t;
+  if (h.who === 'egg' && wAttack(h, m)) { h.vx *= .7; return; }
+  if (h.move === 'rush' && t >= m.act[0] && t <= m.act[1]) { /* 速度由 wAttack 決定 */ }
+  else if (m.dash) { h.vx *= t > m.act[1] ? .84 : .985; if (h.age % 4 === 0) fx('puff', { x: h.x - h.face * 30, y: 5, z: h.z, r: 12, life: 14 }); }
   else if (h.y <= 0) h.vx = m.push && t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
   else h.vx = lerp(h.vx, dir * 3, h.move === 'copter' ? .1 : .04);
 
@@ -416,6 +423,7 @@ function stepAttack(h, dir) {
     for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
       if (m.kick && !h.hits.size) fx('word', { s: '飛踢！', x: h.x + h.face * 20, y: 165, z: h.z, vy: .6, life: 34, color: '#ffd98a' });
       h.hits.set(f.id, t);
+      if (m.daze && f.hp > 0 && !f.d.armor && f.state === 'hurt') { makeDizzy(f); f.t = 110 - m.daze; }
     }
     for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, box, s)) {      // 把火球打回去
       s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e'); G.fx.push({ type: 'word', s: '打回去！', x: h.x, y: 130, z: h.z, vx: 0, vy: .8, t: 0, life: 40, color: '#ffd23e' });
@@ -453,8 +461,8 @@ function stepAttack(h, dir) {
   }
   // 接下一招
   const b = h.buf?.a;
-  if (b && h.state === 'atk' && h.move !== 'tornado' && h.move !== 'storm') {
-    if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch'; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
+  if (b && h.state === 'atk' && !['tornado', 'storm', 'quake', 'giant'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
+    if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || m.lift || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch' || m.lift; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
     else if (t >= m.next || (MOVES[b]?.cost && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
   }
   if (h.state === 'atk' && t >= m.dur) { if (h.y > 0 && h.move !== 'aleaf') h.airUsed = true; setState(h, 'free'); h.running = false; }
@@ -473,7 +481,7 @@ function strike(f, m, dir, fromX, ult) {
   G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo);
   const dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (G.combo - 1) * .025) * (f.state === 'dizzy' ? 1.4 : 1)));
   f.hp -= dmg; f.flash = 5; h.landed = true;
-  if (!ult) h.mp = Math.min(100, h.mp + 2.6);
+  if (!ult) h.mp = Math.min(100, h.mp + (h.s.gain || 2.6));
   const big = m.stop > 7, hx = (f.x * 2 + (fromX + dir * 60)) / 3, hy = f.y + f.h * .55;
   hitFx(hx, hy, f.z, big);
   fx('num', { s: dmg, x: f.x + rand(-14, 14), y: f.y + f.h + 6, z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big });
@@ -511,13 +519,17 @@ function hurtHero(dmg, dir, src, heavy) {
     if (h.y > 0) h.vy = Math.max(h.vy, 3);        // 空中擋下時稍微頂起來
     did('guard');
     if (h.t <= 11) {                              // 剛按下就被打到：彈開
-      G.stop = 12; h.mp = Math.min(100, h.mp + 14); h.inv = 24; Sound.play('parry'); Input.rumble(90, .6);
+      G.stop = 12; h.mp = Math.min(100, h.mp + 14); h.inv = 24; h.counterT = 45; Sound.play('parry'); Input.rumble(90, .6);
       hitFx(h.x + h.face * 50, h.y + 60, h.z, true, '#a8f0ff'); fx('word', { s: '完美防禦！', x: h.x, y: h.y + 130, z: h.z, vy: .7, life: 46, color: '#a8f0ff' });
       if (src?.d) makeDizzy(src);
       return 'parry';
     }
     h.vx = dir * (heavy ? 9 : 5); h.hp = Math.max(1, h.hp - Math.ceil(dmg * .1)); h.inv = 8; G.stop = 4; Sound.play('clang'); burst(h.x + h.face * 46, h.y + 60, h.z, 6, ['#fff', '#a8f0ff'], 5);
     return 'guard';
+  }
+  if (armored(h, heavy) && h.hp > dmg) {          // 霸體：照樣扣血，但動作不會被打斷
+    h.hp -= dmg; G.stat.taken += dmg; h.inv = 12; G.stop = 3; Sound.play('clang'); burst(h.x, h.y + 60, h.z, 7, ['#ffd98a', '#fff'], 6);
+    return 'hit';
   }
   if (h.hop) h.hop.h = h.hopY = 0;
   h.hp = Math.max(0, h.hp - dmg); G.stat.taken += dmg; h.hurtN++; h.hurtCool = 70; h.buf = null; h.running = false;
@@ -705,6 +717,7 @@ function stepLaunched(f, L, R) {
 
 /* ───── 飛行道具、補給 ───── */
 function stepShot(s) {
+  if (s.kind === 'disc') { stepDisc(s); return; }
   s.age++; s.life--; s.x += s.vx;
   if (s.vy) { s.y += s.vy; if (s.y <= 0) { s.y = 0; s.life = 0; burst(s.x, 8, s.z, 10, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 6, { leaf: 1 }); fx('ring', { x: s.x, y: 2, z: s.z, r: 44, life: 14, flat: 1, color: '#c9f59a' }); } }      // 斜射的香菜葉碰到地面就散開
   if (s.kind === 'leaf' && s.age % 3 === 0) burst(s.x, s.y + 20, s.z, 1, ['#6fcf4a', '#a5e67a'], 2, { leaf: 1 });

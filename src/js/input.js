@@ -3,7 +3,7 @@
 'use strict';
 // 鍵盤、手把、觸控統一轉成「動作」。遊戲只看 Input.held / Input.pressed。
 const ACTIONS = [
-  ['light', '輕攻擊'], ['heavy', '魔法普攻'], ['jump', '跳躍'], ['magic', '香菜直升機'], ['guard', '防禦'],
+  ['light', '輕攻擊'], ['heavy', '魔法普攻、重攻擊'], ['jump', '跳躍'], ['magic', '直升機、皮蛋飛盤'], ['guard', '防禦'],
   ['dash', '閃躲、跑動'], ['laneUp', '換到後排'], ['laneDown', '換到前排'], ['pause', '暫停']
 ];
 const DEFAULT_KEYS = { light: 'KeyJ', heavy: 'KeyK', jump: 'Space', magic: 'KeyL', guard: 'KeyI', dash: 'KeyO', laneUp: 'KeyQ', laneDown: 'KeyE', pause: 'KeyP' };
@@ -179,15 +179,16 @@ const Input = {
   },
   label(a) {
     if (this.last === 'pad') return this.padLabel(this.pad[a]);
-    if (this.last === 'touch') return TOUCH_BUTTONS.find(b => b.a === a)?.t || '';
+    if (this.last === 'touch') return touchName(TOUCH_BUTTONS.find(b => b.a === a));
     return this.keyName(this.keys[a]);
   }
 };
 
 const TOUCH_BUTTONS = [
-  { a: 'light', t: '輕', x: 778, y: 462, r: 38 }, { a: 'heavy', t: '魔', x: 862, y: 408, r: 38 },
-  { a: 'jump', t: '跳', x: 890, y: 490, r: 34 }, { a: 'magic', t: '旋', x: 780, y: 374, r: 30 },
+  { a: 'light', t: '輕', x: 778, y: 462, r: 38 }, { a: 'heavy', t: '魔', egg: '重', x: 862, y: 408, r: 38 },
+  { a: 'jump', t: '跳', x: 890, y: 490, r: 34 }, { a: 'magic', t: '旋', egg: '盤', x: 780, y: 374, r: 30 },
   { a: 'dash', t: '閃', x: 694, y: 492, r: 34 }, { a: 'guard', t: '防', x: 612, y: 492, r: 30 },
   { a: 'laneUp', t: '↑', x: 694, y: 336, r: 28 }, { a: 'laneDown', t: '↓', x: 694, y: 412, r: 28 },
   { a: 'pause', t: 'Ⅱ', x: 926, y: 34, r: 20 }
 ];
+const touchName = b => (G.hero?.who === 'egg' && b?.egg) || b?.t || '';      // 皮蛋布丁的按鈕名稱不同

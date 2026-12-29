@@ -419,6 +419,7 @@ function drawTrail(g, e) {
 }
 
 function drawHero(g, e) {
+  if (e.who === 'egg') { drawWarrior(g, e); return; }
   const p = heroPose(e), min = v => Math.abs(v) < .35 ? (v < 0 ? -.35 : .35) : v;      // 轉身時不要扁成一條線
   const flip = p.turn && !p.flat && Math.cos(p.turn) < 0 ? -1 : 1, body = spine(p), head = headSpine(p, body), leaf = leafSpot(p, head, flip);
   g.save();

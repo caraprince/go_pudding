@@ -13,7 +13,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else SRC.parent / 'index.html'
-SCRIPTS = ['core', 'audio', 'input', 'art', 'game', 'ui', 'update', 'main']
+SCRIPTS = ['core', 'audio', 'input', 'art', 'game', 'warrior', 'ui', 'update', 'main']
 
 
 def read(name):
@@ -26,11 +26,11 @@ def put(html, mark, text):
     return html.replace(mark, text)
 
 
-sprites = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in (SRC / f'art/sprites/{n}.webp' for n in ('caramel', 'leaves'))}
+sprites = {f.stem: 'data:image/webp;base64,' + base64.b64encode(f.read_bytes()).decode() for f in (SRC / f'art/sprites/{n}.webp' for n in ('caramel', 'leaves', 'glaze', 'egg'))}
 changelog = json.loads(read('changelog.json'))
 html = put(read('template.html'), '/*{{style.css}}*/', read('style.css'))
 html = put(html, '{{icon}}', sprites['leaves'])
-blocks = [f'<script>\n// 香菜布丁角色圖 Copyright 2026 caraprince，保留所有權利，不在 Apache 2.0 授權範圍內\nconst SPRITES = {json.dumps(sprites)};\nconst CHANGELOG = {json.dumps(changelog, ensure_ascii=False)};\n</script>']
+blocks = [f'<script>\n// 香菜布丁、皮蛋布丁角色圖 Copyright 2026 caraprince，保留所有權利，不在 Apache 2.0 授權範圍內\nconst SPRITES = {json.dumps(sprites)};\nconst CHANGELOG = {json.dumps(changelog, ensure_ascii=False)};\n</script>']
 for name in SCRIPTS:
     code = read(f'js/{name}.js')
     if '</script' in code.lower():
