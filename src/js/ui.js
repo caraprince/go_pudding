@@ -130,7 +130,9 @@ function drawFx(g, f, cam) {
       const [ax, ay, r, a0, a1] = f.arc, q = easeOut(Math.min(1, f.t / 5)); let s0 = f.rev ? a1 : a0, s1 = lerp(s0, f.rev ? a0 : a1, q);
       if (s0 > s1) [s0, s1] = [s1, s0];
       g.scale(f.face, 1); g.translate(ax, -ay); g.globalAlpha = (1 - k) * .85;
-      g.beginPath(); g.arc(0, 0, r, s0, s1); g.arc(-r * .22, 0, r * .82, s1, s0, true); g.closePath(); g.fillStyle = f.big ? '#d8f56a' : '#c9f59a'; g.fill();
+      g.beginPath(); g.arc(0, 0, r - 4, s0, s1);      // 中間厚、兩端慢慢變薄
+      for (let i = 19; i > 0; i--) { const a = lerp(s0, s1, i / 20), d = r - 4 - r * .32 * Math.sin(Math.PI * i / 20) ** .7; g.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+      g.closePath(); g.fillStyle = f.big ? '#d8f56a' : '#c9f59a'; g.fill();
     }
   }
   g.restore();

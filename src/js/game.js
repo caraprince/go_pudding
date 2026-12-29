@@ -273,13 +273,20 @@ function jump(h, dir) {
   setState(h, 'free');
 }
 
+// 像史萊姆一樣軟彈：squash 是壓扁多少（負的是拉長），sway 是頂端往後拖多少，兩個都像彈簧，會來回晃幾下才停。只影響畫面
+function stepJelly(h) {
+  const push = clamp((h.vx - (h.wasVx || 0)) * h.face, -7, 7); h.wasVx = h.vx;
+  h.squashV = ((h.squashV || 0) - h.squash * .15) * .86; h.squash += h.squashV;
+  h.swayV = ((h.swayV || 0) - (h.sway || 0) * .11 - push * .02) * .87; h.sway = clamp((h.sway || 0) + h.swayV, -.6, .6);
+}
+
 function stepHero(h) {
   h.t++; h.age++;
   if (h.inv > 0) h.inv--;
   if (h.noMp > 0) h.noMp--;
   if (h.dodgeCool > 0) h.dodgeCool--;
   if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
-  h.squash *= .8;
+  stepJelly(h);
   const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
   h.mp = Math.min(100, h.mp + (G.practice ? .35 : .035));
   const canAct = h.state === 'free' || h.state === 'guard';
