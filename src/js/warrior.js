@@ -27,7 +27,8 @@ Object.assign(MOVES, {
 const W_COMMANDS = [['giant', 'UDBF'], ['rush', 'FF'], ['upper', 'DU']];
 const HAMMER = { full: 44, quick: 8, dmg: [18, 32] };                    // 按住幾格蓄滿、最少蓄幾格；沒蓄力和蓄滿的傷害
 const DISC = { far: 200, out: 15, dmg: 10 };                             // 飛盤最遠飛多遠（約兩個身長）、飛幾格折返
-const WAVE = { from: 70, far: 270, go: 30, fade: 12, w: 130, h: 175, dmg: 40 };      // 衝擊波離身體多遠出現、往前推多遠、推幾格、幾格消失、判定的寬和高
+const WAVE = { from: 70, far: 370, go: 36, fade: 12, w: 130, h: 175, size: [.4, 1.4], dmg: 40 };      // 衝擊波離身體多遠出現、往前推多遠、推幾格、幾格消失、判定的寬和高、從多小長到多大
+const waveRun = t => 1 - (1 - Math.min(1, t / WAVE.go)) ** 1.7, waveSize = t => lerp(...WAVE.size, waveRun(t));      // 走了幾成的路，越遠越大
 const GIANT = { go: 18, hit: 66, up: 88, far: 390, high: 390, spin: 7, r: 300, dmg: 160, fade: 50 };      // 第幾格起飛、落地、翻身站起來，飛多遠多高，陀螺自轉幾圈，爆炸半徑（三條線都算）、傷害、爆炸維持幾格
 // 皮蛋突進的自轉：橫躺著像鑽頭一樣轉，衝完站起來時停下
 const RUSH = { go: 12, hit: 48, up: 60 }, rushSpin = t => t <= RUSH.go || t >= RUSH.up ? 0 : TURN * (t < RUSH.hit ? 6 * (t - RUSH.go) / (RUSH.hit - RUSH.go) : 6 + easeOut((t - RUSH.hit) / (RUSH.up - RUSH.hit)));
@@ -202,8 +203,8 @@ const WAVE_SHAPE = new Path2D('M-128 4C-104 -18 -92 -42 -72 -69Q-70 -52 -76 -27C
 const WAVE_IN = new Path2D('M-104 -10C-90 -28 -84 -40 -78 -54Q-78 -32 -84 -16C-56 -34 -38 -56 -30 -96Q-28 -52 -44 -18C-8 -40 18 -78 23 -136C30 -100 24 -44 -4 -8Q-56 0 -104 -10Z');
 const WAVE_LINES = new Path2D('M-100 -10Q-92 -20 -87 -32M-55 -20Q-40 -44 -37 -68M-19 -22Q6 -48 10 -76M-12 -21Q8 -42 13 -62');
 function drawWave(g, s) {
-  const k = easeOut(clamp(s.age / 6, 0, 1)), out = clamp((s.age - WAVE.go) / WAVE.fade, 0, 1), d = s.dir;
-  g.save(); g.scale(d, 1); g.globalAlpha *= 1 - out * out;
+  const k = easeOut(clamp(s.age / 6, 0, 1)), out = clamp((s.age - WAVE.go) / WAVE.fade, 0, 1), d = s.dir, z = waveSize(s.age);
+  g.save(); g.scale(d * z, z); g.globalAlpha *= 1 - out * out;
   wLines(g, -210, -96, [-34, -18, -5], .75);
   g.save(); g.translate(0, 2); g.transform(1, 0, -.12 * (1 - k) + .02 * Math.sin(s.age * .9), 1, 0, 0); g.scale(.7 + .3 * k + .1 * out, k * (1 - .6 * out) * (1 + .04 * Math.sin(s.age * 1.3)));
   const c = g.createLinearGradient(0, -170, 0, 6); c.addColorStop(0, '#ffe3a0'); c.addColorStop(.45, '#f0a038'); c.addColorStop(1, '#8a4a22');
@@ -346,12 +347,12 @@ function stepDisc(s) {
 }
 // 皮蛋衝擊波：一開始衝得快，慢慢停下來消失。每個敵人打一次，碰到的火球也會被沖掉
 function stepWave(s) {
-  const t = ++s.age, k = laneScale(s.z), was = s.x; s.life = 2;
-  s.x = s.x0 + s.dir * WAVE.far * k * (1 - (1 - Math.min(1, t / WAVE.go)) ** 1.7); s.vx = s.x - was || s.dir;
+  const t = ++s.age, k = laneScale(s.z), z = waveSize(t), was = s.x; s.life = 2;
+  s.x = s.x0 + s.dir * WAVE.far * k * waveRun(t); s.vx = s.x - was || s.dir;
   if (t > WAVE.go + WAVE.fade) { s.life = 0; return; }
-  if (t % 3 === 0 && t < WAVE.go) fx('puff', { x: s.x - s.dir * rand(30, 120) * k, y: 5, z: s.z, r: rand(10, 16), life: 18, vx: -s.dir });
+  if (t % 3 === 0 && t < WAVE.go) fx('puff', { x: s.x - s.dir * rand(30, 120) * z * k, y: 5, z: s.z, r: rand(10, 16), life: 18, vx: -s.dir });
   if (t > WAVE.go + 2) return;
-  const c = s.x - s.dir * 34 * k, hit = o => Math.abs(o.z - s.z) < .55 && Math.abs(o.x - c) < (o.w + s.w * k) / 2 && o.y < s.h;      // 圖的前緣在 x，判定的中心往後一點
+  const c = s.x - s.dir * 34 * z * k, hit = o => Math.abs(o.z - s.z) < .55 && Math.abs(o.x - c) < (o.w + s.w * z * k) / 2 && o.y < s.h * z;      // 圖的前緣在 x，判定的中心往後一點
   for (const f of G.foes) if (!s.hits.has(f.id) && hit(f) && strike(f, { dmg: s.dmg, launch: [9, 11], power: 3, stop: 6 }, s.dir, s.x - s.dir * 60, true)) s.hits.add(f.id);
   for (const o of G.shots) if (o.foe && hit(o)) { o.life = 0; burst(o.x, o.y + 16, o.z, 8, ['#ffb13b', '#ffe08a'], 5); }
 }
