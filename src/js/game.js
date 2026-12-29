@@ -16,7 +16,9 @@ const MOVES = {
   l2: { dur: 24, act: [6, 9], box: [0, 175, 0, 95], dmg: 6, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
   l3: { dur: 34, act: [11, 15], box: [0, 145, 0, 150], dmg: 12, kb: 2.6, stop: 8, next: 20, push: 4, snd: 'swingBig', trail: 1 },
   launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
-  leaf: { dur: 28, act: [11, 12], box: null, dmg: 8, next: 18, snd: 'leaf' },
+  leaf: { dur: 28, act: [11, 12], box: null, dmg: 8, next: 14, snd: 'leaf' },          // 魔法普攻最多連續三發，第三發要等收招才能再出招
+  leaf2: { dur: 26, act: [7, 8], box: null, dmg: 8, next: 11, snd: 'leaf' },
+  leaf3: { dur: 42, act: [9, 10], box: null, dmg: 8, next: 42, snd: 'leaf' },
   finish: { dur: 46, act: [8, 21], box: [-140, 140, 0, 100], power: 3, bowl: 1, launch: [15, 7], dmg: 17, rehit: 6, stop: 13, next: 38, push: 4, snd: 'swingBig', trail: 1, sweep: [
     [8, 11, [0, 140, 0, 100], { dmg: 6, launch: null, kb: 1, stop: 4, bowl: 0 }], [12, 16, [-140, 0, 0, 100]], [17, 21, [0, 140, 0, 100]]] },
   al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
@@ -263,7 +265,7 @@ function nextMove(h, a) {                         // 目前狀態按下 a 會出
   }
   if (h.running && !m) return 'slide';
   if (a === 'light') return { l1: 'l2', l2: 'l3', l3: 'finish' }[m] || 'l1';
-  return { l1: 'launch', l2: 'launch', l3: 'finish' }[m] || 'leaf';
+  return { l1: 'launch', l2: 'launch', l3: 'finish', leaf: 'leaf2', leaf2: 'leaf3' }[m] || 'leaf';
 }
 
 function dodge(h, dir) {                          // 沒推方向就往後閃，臉還是朝著敵人
@@ -438,7 +440,7 @@ function stepAttack(h, dir) {
     G.storm = { t: 0, life: STORM.life, dir: h.face };
     fx('word', { s: '香菜風暴！', x: h.x, y: 200, z: h.z, vy: .3, life: 60, color: '#eaffb8', size: 54 });
   }
-  if (h.move === 'leaf' && t === m.act[0]) {      // 魔法普攻：把香菜葉甩出去，會穿過整排敵人
+  if (h.move.startsWith('leaf') && t === m.act[0]) {      // 魔法普攻：把香菜葉甩出去，會穿過整排敵人
     G.shots.push({ kind: 'leaf', x: h.x + h.face * 44, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: m.dmg, life: 110, age: 0, hits: new Set() });
     burst(h.x + h.face * 44, 60, h.z, 8, ['#6fcf4a', '#a5e67a'], 5, { leaf: 1 });
   }

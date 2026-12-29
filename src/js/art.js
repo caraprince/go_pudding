@@ -18,6 +18,9 @@ const HERO_ANIM = {
   l3: [[0, { bend: .1, hr: .2 }], [6, { flat: 1, spin: 2.9, rise: 4, ly: 26, far: -14, bend: .3, hl: 1.45, hw: .9, ls: 1.6 }], [8.5, { flat: 1, spin: 3.2, rise: 2, ly: 34, far: -8, bend: .34, hl: 1.55, hw: .88, ls: 1.7 }], [11.5, { flat: 1, spin: 0, rise: 34, far: 14, bend: .34, hl: 1.75, hw: .85, lr: -.25, ls: 2 }], [16, { flat: 1, spin: -.15, rise: 46, far: 12, bend: .3, hl: 1.7, hw: .86, lr: -.45, ls: 1.95 }], [22, { bend: .15, hr: .6, hl: 1.2, lr: -.2, ls: 1.5 }], [27, { bend: -.12, hr: -.4, hl: .92, lr: -.4 }], [31, { hr: .14, lr: .2 }], [34, {}]],
   launch: [[0, { bend: .2, hr: .8 }], [5, { bend: .4, hr: 1.7, hl: 1.25, hx: 14, hy: 4, hw: .92, lr: .4, ln: 6, ls: 1.35, qy: .95 }], [7, { bend: .28, hr: 1, hl: 1.6, hx: 12, hy: -6, hw: .88, lr: .5, ln: 14, ls: 1.7 }], [9, { bend: -.08, st: 1.14, hr: -.12, hl: 2.1, hy: -10, hw: .85, ln: 24, ls: 1.85 }], [17, { bend: -.2, hr: -.75, hl: 1.4, hy: -4, lr: -.5, ln: 8, ls: 1.5 }], [24, { bend: .08, hr: .25, hl: .88, lr: .4 }], [29, { hr: -.12, lr: -.2 }], [34, {}]],
   leaf: [[0, { hr: -.1 }], [6, { bend: -.22, hr: -.95, hl: 1.2, hx: -8, lr: -.6, ls: 1.4 }], [8, { bend: -.24, hr: -1.05, hl: 1.25, hx: -9, lr: -.7, ls: 1.5 }], [11, { bend: .34, hr: 1.2, hl: 1.55, hx: 15, hw: .9, lr: .3, ln: 14, ls: 1.5 }], [13, { bend: .34, hr: 1.3, hl: 1.45, hx: 15, hw: .9, lr: .3, ls: .25 }], [20, { bend: -.08, hr: -.3, hl: .94, lr: -.3, ls: .7 }], [24, { hr: .1, ls: 1.1 }], [28, {}]],
+  // 魔法普攻第二、三發：從甩出去的姿勢直接往後收再甩，第三發蓄得更深、甩得更長
+  leaf2: [[0, { bend: .3, hr: 1.1, hl: 1.35, hx: 13, hw: .92, lr: .2, ls: .35 }], [4, { bend: -.18, hr: -.75, hl: 1.15, hx: -7, lr: .5, ls: 1.3 }], [7, { bend: .3, hr: 1.05, hl: 1.55, hx: 15, hw: .9, lr: -.1, ln: 14, ls: 1.5 }], [9, { bend: .3, hr: 1.15, hl: 1.45, hx: 14, hw: .9, lr: -.1, ls: .25 }], [16, { bend: -.08, hr: -.3, hl: .94, lr: -.3, ls: .7 }], [21, { hr: .1, ls: 1.1 }], [26, {}]],
+  leaf3: [[0, { bend: .28, hr: 1.05, hl: 1.35, hx: 13, hw: .92, lr: .1, ls: .35 }], [6, { bend: -.28, hr: -1.15, hl: 1.25, hx: -10, lr: -.7, ls: 1.55 }], [9, { bend: .38, hr: 1.25, hl: 1.75, hx: 17, hw: .87, lr: .3, ln: 18, ls: 1.7 }], [12, { bend: .38, hr: 1.35, hl: 1.6, hx: 17, hw: .88, lr: .3, ls: .25 }], [20, { bend: .24, hr: .9, hl: 1.2, hx: 9, lr: .2, ls: .4 }], [28, { bend: -.12, hr: -.4, hl: .92, lr: -.4, ls: .8 }], [35, { hr: .14, lr: .2, ls: 1.1 }], [42, {}]],
   finish: [[0, { hr: .25, qx: 1.04 }], [5, { bend: -.2, hr: -.7, hl: 1.1, lr: -.3, ls: 1.4, qx: 1.08, qy: .94 }], [7, { flat: 1, bend: .22, hl: 1.4, hw: .92, ls: 1.8 }], [18, { flat: 1, bend: .32, hl: 1.7, hw: .86, ls: 1.95 }], [24, { flat: 1, bend: .32, hl: 1.55, hw: .88, ls: 1.8 }], [31, { bend: .2, hr: .9, hl: 1.1, lr: .3, ls: 1.4 }], [36, { bend: -.12, hr: -.45, hl: .9, lr: -.5 }], [41, { hr: .15, lr: .2 }], [46, {}]],
   al1: [[0, { br: -.15, hr: -.65, lr: -.5 }], [3, { br: .15, bend: .25, hr: 1.1, hl: 1.6, hx: 14, hw: .88, lr: .2, ln: 16, ls: 1.45 }], [9, { br: .15, bend: .3, hr: 1.65, hl: 1.4, hx: 14, hy: 3, hw: .9, lr: .4, ln: 10, ls: 1.4 }], [16, {}]],
   al2: [[0, { br: .15, bend: .2, hr: 1.6, hl: 1.2, hx: 12, lr: .3, ls: 1.3 }], [4, { hr: .5, hl: 1.7, hx: 8, hy: -5, hw: .88, lr: .6, ln: 16, ls: 1.55 }], [9, { br: -.1, bend: -.2, hr: -.95, hl: 1.35, hx: -6, lr: .1, ln: 6, ls: 1.4 }], [16, {}]],
@@ -45,7 +48,7 @@ function slidePose(u, T) {
 }
 
 // 出招時的軟彈：蓄力時壓扁，打出去時拉長，收招時來回彈幾下。負的是壓扁
-const JELLY = { l1: 1, l2: .8, l3: 1, finish: .9, launch: 1.2, leaf: .8, al1: .8, al2: .8, al3: .7, aleaf: .8, slide: .5, twister: .8 };
+const JELLY = { l1: 1, l2: .8, l3: 1, finish: .9, launch: 1.2, leaf: .8, leaf2: .8, leaf3: 1, al1: .8, al2: .8, al3: .7, aleaf: .8, slide: .5, twister: .8 };
 function jellyOf(move, t) {
   const [a, b] = MOVES[move].act, end = Math.min(b, a + 12);
   if (t < a) return -.17 * Math.sin(Math.PI * clamp(t / a, 0, 1) ** .8);
@@ -131,7 +134,7 @@ const FACES = {
 // 每一招什麼時候換成什麼表情：[從第幾格開始, 表情]
 const MOVE_FACE = {
   l1: [[0, 'strain'], [5, 'shout'], [15, 'calm']], l2: [[0, 'strain'], [4, 'focus'], [14, 'calm']], l3: [[0, 'smirk'], [10, 'cheer'], [22, 'smirk']],
-  finish: [[0, 'strain'], [7, 'roar'], [30, 'proud']], leaf: [[0, 'strain'], [10, 'blow'], [20, 'smirk']], launch: [[0, 'strain'], [7, 'upward']],
+  finish: [[0, 'strain'], [7, 'roar'], [30, 'proud']], leaf: [[0, 'strain'], [10, 'blow'], [20, 'smirk']], leaf2: [[0, 'strain'], [6, 'blow'], [16, 'smirk']], leaf3: [[0, 'strain'], [8, 'roar'], [26, 'proud']], launch: [[0, 'strain'], [7, 'upward']],
   al1: [[0, 'shout']], al2: [[0, 'focus']], al3: [[0, 'strain'], [5, 'roar']], aleaf: [[0, 'strain'], [6, 'blow'], [15, 'smirk']],
   slide: [[0, 'strain'], [3, 'proud'], [22, 'smirk']], copter: [[0, 'cheer']], twister: [[0, 'strain'], [12, 'blow'], [54, 'smirk']], tornado: [[0, 'pray'], [28, 'proud'], [100, 'smirk']], storm: [[0, 'pray'], [26, 'roar'], [142, 'smirk']]
 };
