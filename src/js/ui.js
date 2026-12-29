@@ -41,7 +41,6 @@ function drawWorld(g) {
   for (const f of G.fx) if (!f.flat) drawFx(g, f, cam);
   g.restore();
   g.drawImage(Bg.layers.vig.c, 0, 0, W, H);
-  if (G.giant) drawGiant(g);
   if (G.flash > 0) { g.fillStyle = `rgba(255,250,230,${G.flash * .06})`; g.fillRect(0, 0, W, H); }
 }
 // 閃白：先畫在小畫布上，蓋一層白色再貼回來。canvas 的 filter 很慢，敵人一多就會卡，舊的 Safari 也不支援

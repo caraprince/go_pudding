@@ -131,6 +131,7 @@ function stepGame() {
   if (G.tornado) stepTornado(G.tornado);
   if (G.storm) stepStorm(G.storm);
   G.foes.forEach(stepFoe);
+  if (G.giant && ++G.giant.t > GIANT.fade) G.giant = null;
   G.shots.forEach(stepShot); G.shots = G.shots.filter(s => s.life > 0);
   G.items.forEach(stepItem); G.items = G.items.filter(s => s.life > 0);
   G.foes = G.foes.filter(f => !f.gone);
