@@ -22,14 +22,15 @@ Object.assign(MOVES, {
   drop: { dur: 56, act: [16, 28], box: null, dmg: 20, launch: [5, 8], power: 2, stop: 9, next: 46, snd: 'swing' },
   rush: { dur: 72, act: [16, 48], box: [0, 118, 0, 120], dmg: 6, kb: 8, power: 1, armor: [0, 50], tough: 1, rehit: 11, stop: 2, next: 62, cost: 50, carry: 1, snd: 'ult', end: { dmg: 22, launch: [11, 9], power: 3, bowl: 1, stop: 10 } },
   upper: { dur: 70, act: [17, 22], box: [-5, 122, 0, 190], dmg: 20, kb: 1, power: 2, armor: [0, 24], tough: 1, stop: 5, next: 54, cost: 50, snd: 'swingBig', trail: 1 },
-  giant: { dur: 122, act: [999, 999], box: null, dmg: 0, next: 112, cost: 100, snd: 'ult' }
+  giant: { dur: 126, act: [999, 999], box: null, dmg: 0, next: 116, cost: 100, snd: 'ult' }
 });
 const W_COMMANDS = [['giant', 'BFDU'], ['rush', 'BDF'], ['upper', 'DU']];
 const HAMMER = { full: 44, quick: 8, dmg: [18, 32] };                    // 按住幾格蓄滿、最少蓄幾格；沒蓄力和蓄滿的傷害
 const DISC = { far: 200, out: 15, dmg: 10 };                             // 飛盤最遠飛多遠（約兩個身長）、飛幾格折返
 const WAVE = { from: 70, far: 270, go: 30, fade: 12, w: 130, h: 175, dmg: 40 };      // 衝擊波離身體多遠出現、往前推多遠、推幾格、幾格消失、判定的寬和高
-const GIANT = { go: 18, hit: 62, far: 390, high: 300, spin: -1, turns: 2.5, r: 300, dmg: 160, fade: 50 };      // 第幾格起飛和落地、飛多遠多高、旋轉方向（-1 照草圖往後翻，1 往前翻）、轉幾圈、爆炸半徑（三條線都算）、傷害、爆炸維持幾格
-const FLIP = n => GIANT.spin * TURN * n;
+const GIANT = { go: 18, hit: 66, up: 88, far: 390, high: 390, spin: 7, r: 300, dmg: 160, fade: 50 };      // 第幾格起飛、落地、翻身站起來，飛多遠多高，陀螺自轉幾圈，爆炸半徑（三條線都算）、傷害、爆炸維持幾格
+// 陀螺自轉的角度：繞著頭到底部的長軸轉，落地後慢慢停下來
+const topSpin = t => { const { go, hit, up, spin } = GIANT; return t <= go || t >= up ? 0 : TURN * (t < hit ? spin * ((t - go) / (hit - go)) ** 1.15 : spin + 2 * easeOut((t - hit) / (up - hit))); };
 
 /* ───── 表情 ───── */
 const fang = (g, x, y, k = 1) => { g.save(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 22 * k, y); g.lineTo(x + 20 * k, y); g.lineTo(x + 4 * k, y + 46 * k); g.closePath(); g.fill(); g.lineWidth = 7; g.stroke(); g.restore(); };
@@ -50,7 +51,7 @@ Object.assign(FACES, {
 const W_FACE = {
   tap: [[0, 'w_strain'], [7, 'w_shout'], [17, 'w_calm']], back: [[0, 'w_focus'], [8, 'w_shout'], [19, 'w_calm']], cap: [[0, 'w_strain'], [14, 'w_roar'], [28, 'w_smirk']], homer: [[0, 'w_strain'], [15, 'w_roar'], [36, 'w_proud']], scoop: [[0, 'w_glare'], [9, 'w_upward'], [24, 'w_calm']],
   hammer: [[0, 'w_strain'], [47, 'w_roar'], [70, 'w_smirk']], ram: [[0, 'w_strain'], [6, 'w_roar'], [27, 'w_smirk']], disc: [[0, 'w_strain'], [9, 'w_shout'], [17, 'w_focus'], [39, 'w_cheer'], [48, 'w_calm']], air1: [[0, 'w_shout']], air2: [[0, 'w_strain'], [7, 'w_roar'], [18, 'w_calm']],
-  drop: [[0, 'w_glare'], [15, 'w_roar'], [28, 'w_brace'], [44, 'w_smirk']], rush: [[0, 'w_strain'], [15, 'w_roar'], [52, 'w_smirk']], upper: [[0, 'w_strain'], [15, 'w_roar'], [40, 'w_proud'], [56, 'w_smirk']], giant: [[0, 'w_pray'], [10, 'w_strain'], [18, 'w_roar'], [62, 'w_brace'], [90, 'w_proud'], [110, 'w_smirk']]
+  drop: [[0, 'w_glare'], [15, 'w_roar'], [28, 'w_brace'], [44, 'w_smirk']], rush: [[0, 'w_strain'], [15, 'w_roar'], [52, 'w_smirk']], upper: [[0, 'w_strain'], [15, 'w_roar'], [40, 'w_proud'], [56, 'w_smirk']], giant: [[0, 'w_pray'], [10, 'w_strain'], [18, 'w_roar'], [66, 'w_brace'], [94, 'w_proud'], [114, 'w_smirk']]
 };
 function wFace(e) {
   if (e.state !== 'atk') { const f = faceOf(e); return f === 'hurt' ? f : 'w_' + f; }
@@ -74,7 +75,7 @@ const W_ANIM = {
   drop: [[0, {}], [6, { br: -.35, qy: .86, qx: 1.1, lr: 1.2 }], [13, { br: PI, qy: .86, qx: 1.1, lr: PI, ls: 1.1 }], [17, { br: PI, qy: 1.22, qx: .88, lr: PI, ls: 1.25 }], [22, { br: PI, qy: 1.24, qx: .88, lr: PI, ls: 1.3 }], [24, { br: PI, qy: .66, qx: 1.26, lr: PI, ls: 1.3 }], [30, { br: PI, qy: .82, qx: 1.14, lr: PI, ls: 1.2 }], [38, { br: 5.2, qy: 1.05, lr: 4.6 }], [46, { br: TURN, qy: .82, qx: 1.14, lr: TURN }], [51, { br: TURN, qy: 1.06, lr: TURN }], [56, { br: TURN, lr: TURN }]],
   rush: [[0, {}], [12, { qy: .72, qx: 1.2, bend: -.2, hr: -.7, lr: 1.6 }], [16, { br: .12, bend: .34, hr: 1.05, hl: 1.45, hx: 14, hw: .95, lr: PI, ls: 1.5 }], [46, { br: .14, bend: .36, hr: 1.1, hl: 1.5, hx: 15, hw: .95, lr: PI, ls: 1.6 }], [54, { br: -.14, qy: .84, qx: 1.14, hr: -.35, lr: 5 }], [62, { qy: 1.06, hr: .12, lr: TURN + .2 }], [72, { lr: TURN }]],
   upper: [[0, {}], [7, { bend: .34, hr: 1.2, hl: 1.1, hx: 10, qy: .78, qx: 1.16, lr: 1.8 }], [14, { bend: .5, hr: 1.95, hl: 1.3, hx: 12, hy: 6, hw: .92, qy: .68, qx: 1.24, lr: PI, ls: 1.15 }], [17, { bend: .42, hr: 1.5, hl: 1.75, hx: 18, hw: .88, qy: .95, lr: PI, ls: 1.3 }], [19, { bend: .14, st: 1.2, hr: .55, hl: 2.05, hx: 10, hy: -6, hw: .85, qy: 1.1, qx: .94, lr: PI, ls: 1.4 }], [22, { bend: -.12, st: 1.28, hr: -.3, hl: 2.1, hy: -10, hw: .85, qy: 1.14, qx: .92, lr: PI, ls: 1.4 }], [34, { bend: -.14, st: 1.16, hr: -.36, hl: 1.75, hy: -6, hw: .88, lr: PI, ls: 1.3 }], [40, { qy: .74, qx: 1.2, hr: -.1, lr: 4 }], [50, { qy: 1.08, qx: .96, hr: .1, lr: TURN + .2 }], [58, { qy: .97, lr: TURN }], [70, { lr: TURN }]],
-  giant: [[0, {}], [13, { qy: .56, qx: 1.36, ls: 1.1 }], [18, { qy: 1.3, qx: .84, hl: 1.2, ls: 1.2 }], [23, { br: FLIP(.12), qy: .9, qx: 1.08, lr: 1.5, ls: 1.25 }], [56, { br: FLIP(GIANT.turns - .22), qy: .9, qx: 1.08, lr: PI, ls: 1.35 }], [62, { br: FLIP(GIANT.turns), qy: 1.2, qx: .88, lr: PI, ls: 1.45 }], [64, { br: FLIP(GIANT.turns), qy: .62, qx: 1.3, lr: PI, ls: 1.45 }], [72, { br: FLIP(GIANT.turns), qy: .86, qx: 1.12, lr: PI, ls: 1.35 }], [84, { br: FLIP(GIANT.turns), qy: .8, qx: 1.15, lr: PI, ls: 1.2 }], [93, { br: FLIP(GIANT.turns + .28), qy: 1.05, lr: 4.6 }], [102, { br: FLIP(GIANT.turns + .5), qy: .8, qx: 1.15, lr: TURN }], [110, { br: FLIP(GIANT.turns + .5), qy: 1.07, qx: .97, lr: TURN }], [122, { br: FLIP(GIANT.turns + .5), lr: TURN }]]
+  giant: [[0, {}], [13, { qy: .56, qx: 1.36, ls: 1.1 }], [18, { qy: 1.3, qx: .84, hl: 1.2, ls: 1.2 }], [25, { br: .3, qy: 1.12, qx: .92, lr: PI, ls: 1.25 }], [60, { br: 2.8, qy: 1.12, qx: .92, lr: PI, ls: 1.35 }], [66, { br: PI, qy: 1.2, qx: .88, lr: PI, ls: 1.45 }], [68, { br: PI, qy: .62, qx: 1.3, lr: PI, ls: 1.45 }], [76, { br: PI, qy: .88, qx: 1.1, lr: PI, ls: 1.35 }], [88, { br: PI, qy: .8, qx: 1.15, lr: PI, ls: 1.2 }], [97, { br: 5, qy: 1.05, lr: 4.6 }], [106, { br: TURN, qy: .8, qx: 1.15, lr: TURN }], [114, { br: TURN, qy: 1.07, qx: .97, lr: TURN }], [126, { br: TURN, lr: TURN }]]
 };
 const W_LAG = { tap: 1, back: .6, cap: 1, homer: .8, scoop: 1, upper: .8, hammer: .6 };      // 身體先動，頭和皮蛋慢半拍
 function wPose(e) {
@@ -82,10 +83,15 @@ function wPose(e) {
   if (e.state === 'atk') {
     const get = t => keyframes(WPOSE, W_ANIM[e.move], t), lag = W_LAG[e.move] || 0; p = get(e.t);
     if (lag) { const h = get(e.t - lag / 2), q = get(e.t - lag); for (const k of ['hr', 'hx', 'hy', 'hl', 'hw']) p[k] = h[k]; for (const k of ['lr', 'ls']) p[k] = q[k]; }
-    p.turn = e.move === 'homer' ? p.spin : 0;
+    p.turn = e.move === 'homer' ? p.spin : e.move === 'giant' ? topSpin(e.t) : 0;
+    if (e.move === 'giant' && e.t > GIANT.go && e.t < GIANT.up) {
+      const { go, hit, far, high } = GIANT, k = (e.t - go) / (hit - go);
+      if (k < 1) p.br = lerp(p.br, Math.atan2(far, 34 + high * 4 * (1 - 2 * k)), Math.min(1, (e.t - go) / 4) * Math.min(1, (hit - e.t) / 4));      // 頭頂的皮蛋一路朝著前進的方向
+      p.lr += .3 * Math.cos(p.turn);             // 皮蛋跟著自轉左右晃
+    }
     if (e.move === 'hammer' && e.t > 10 && e.t < 46) p.bx += Math.sin(e.age * 2.6) * 2.2 * e.t / 46;      // 蓄力時發抖
     if (e.move === 'drop' && e.t >= 24 && e.t < 46) p.by -= e.t < 32 ? 30 : lerp(30, 0, (e.t - 32) / 14) + 34 * 4 * (e.t - 32) * (46 - e.t) / 196;      // 倒立時皮蛋撐在地上，再翻身站好
-    if (e.move === 'giant' && e.t >= GIANT.hit && e.t < 102) p.by -= e.t < 84 ? 30 : lerp(30, 0, (e.t - 84) / 18) + 40 * 4 * (e.t - 84) * (102 - e.t) / 324;
+    if (e.move === 'giant' && e.t >= GIANT.hit && e.t < 106) p.by -= e.t < 88 ? 30 : lerp(30, 0, (e.t - 88) / 18) + 40 * 4 * (e.t - 88) * (106 - e.t) / 324;
   } else {
     p = { ...WPOSE, ...basePose(e) };
     if (e.state === 'guard') { const k = clamp(e.t / 4, 0, 1); p.lx = 50 * k; p.ly = 66 * k; p.ls = 1 + .7 * k; p.lr = -PI / 2 * k; }      // 皮蛋擋在前面當盾牌
@@ -140,6 +146,20 @@ function drawWarrior(g, e) {
 const wGlow = (g, x, y, r, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(255,170,60,${a})`); q.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 const wLines = (g, x0, x1, ys, a = .8) => { g.lineCap = 'round'; ys.forEach((y, i) => { const o = i * 37 % 30, q = g.createLinearGradient(x0 + o, 0, x1, 0); q.addColorStop(0, 'rgba(255,226,170,0)'); q.addColorStop(1, `rgba(255,226,170,${a})`); g.strokeStyle = q; g.lineWidth = 3 + i % 3; g.beginPath(); g.moveTo(x0 + o, y); g.lineTo(x1, y); g.stroke(); }); };
 const wBow = (g, x, y, r) => { g.save(); g.lineCap = 'round'; for (const [w, c] of [[11, 'rgba(255,170,60,.55)'], [5, '#ffe7b0']]) { g.beginPath(); g.ellipse(x - r * .55, y, r * .75, r, 0, -1.15, 1.15); g.lineWidth = w; g.strokeStyle = c; g.stroke(); } g.restore(); };
+// 陀螺的風圈：一圈圈套在身體的長軸上，後半圈畫在角色後面、前半圈畫在前面
+function topRings(g, e, back) {
+  const { go, hit, up } = GIANT, t = e.t; if (t <= go + 2 || t >= up) return;
+  const p = wPose(e), land = t >= hit, k = land ? 1 - (t - hit) / (up - hit) : Math.min(1, (t - go) / 8);
+  g.save(); g.translate(p.bx, p.by - 44); g.rotate(p.br); g.globalAlpha *= k; g.lineCap = 'round';
+  for (const [y, r, o] of [[-58, 58, 0], [-22, 78, 2.1], [16, 74, 4.2], [50, 52, 1]]) {
+    const a = p.turn * .9 + o, from = back ? PI : 0;
+    for (const [w, c] of [[9, 'rgba(255,170,60,.45)'], [3.5, '#ffe7b0']]) for (const n of [0, PI]) {      // 只留下落在這半圈裡的弧
+      g.beginPath(); let on = false; for (let i = 0; i <= 14; i++) { const q = a + n + i * .15, m = ((q - from) % TURN + TURN) % TURN; if (m < PI) { const x = Math.cos(q) * r, v = y + Math.sin(q) * r * .26; on ? g.lineTo(x, v) : g.moveTo(x, v); on = true; } else on = false; }
+      g.lineWidth = w; g.strokeStyle = c; g.stroke();
+    }
+  }
+  g.restore();
+}
 function wBack(g, e) {                            // 畫在角色後面
   const t = e.t;
   if (e.move === 'hammer' && t > 6 && t < 50) { const k = e.charge || 0; wGlow(g, -8, -52, 60 + 48 * k, .25 + .5 * k); }
@@ -147,14 +167,12 @@ function wBack(g, e) {                            // 畫在角色後面
   if (e.move === 'rush') { if (t < 16) wGlow(g, 0, -46, 88, .5); else if (t < 50) wLines(g, -270, -30, [-94, -76, -58, -40, -22, -6], .9); }
   if (e.move === 'upper' && t < 17) wGlow(g, 40, -30, 84, .55 * t / 17);
   if (e.move === 'giant' && t < GIANT.go) wGlow(g, 0, -46, 96, .6 * t / GIANT.go);
-  if (e.move === 'giant' && t > GIANT.go + 2 && t < GIANT.hit) {      // 旋轉的風痕，跟著翻滾的方向轉
-    const a = FLIP(GIANT.turns) * (t - GIANT.go) / (GIANT.hit - GIANT.go), d = GIANT.spin; wGlow(g, 0, -44, 112, .55); g.lineCap = 'round';
-    for (const [r, w, c] of [[94, 10, 'rgba(255,170,60,.5)'], [94, 4, '#ffe7b0'], [76, 3, 'rgba(255,226,170,.7)']]) for (const o of [0, PI]) { g.beginPath(); g.arc(0, -44, r, a + o, a + o - d * 1.5, d > 0); g.lineWidth = w; g.strokeStyle = c; g.stroke(); }
-  }
+  if (e.move === 'giant') { if (t > GIANT.go + 2 && t < GIANT.hit) wGlow(g, 0, -44, 112, .5); topRings(g, e, 1); }
   const fall = e.move === 'drop' && t > 16 && t < 24;
   if (fall) { g.save(); g.rotate(-PI / 2); wLines(g, 260, 80, [-34, -14, 10, 32]); g.restore(); }
 }
 function wFront(g, e) {
+  if (e.move === 'giant') topRings(g, e, 0);
   if (e.move === 'ram' && e.t > 6 && e.t < 26) wBow(g, 66, -48, 58);
   if (e.move === 'rush' && e.t > 16 && e.t < 50) wBow(g, 100, -58, 74);
 }
@@ -225,7 +243,7 @@ function wStart(h, name) {
   if (name === 'drop') { h.vy = 6; h.vx *= .4; }
   if (['rush', 'upper', 'giant'].includes(name)) { h.running = false; h.vx = 0; Input.rumble(500, .6); }
   if (name === 'upper') h.inv = Math.max(h.inv, 20);
-  if (name === 'giant') { h.inv = 124; G.dark = 70; }
+  if (name === 'giant') { h.inv = 128; G.dark = 70; }
 }
 // 蓄力會改變皮蛋重槌的威力，其他招式照表
 function moveOf(h) {
@@ -303,7 +321,7 @@ function wAttack(h, m) {                          // 每一步，在共用的判
       for (const s of G.shots) if (s.foe && near(s)) s.life = 0;
       for (const f of G.foes) if (f.hp > 0 && near(f)) { if (f.state === 'getup') setState(f, 'hurt'); strike(f, { dmg: GIANT.dmg, launch: [12, 13], power: 3, stop: 12 }, Math.sign(f.x - h.x) || h.face, f.x, true); }
     }
-    if (t === 102) { h.squash = .7; Sound.play('land'); }
+    if (t === 106) { h.squash = .7; Sound.play('land'); }
   }
   return false;
 }
