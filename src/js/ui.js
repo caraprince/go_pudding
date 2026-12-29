@@ -214,6 +214,7 @@ function drawHud(g) {
     text(g, '榴槤大王', 840, 21, 16, '#ffe08a', { align: 'right', line: 4 }); bar(g, 470, 34, 370, 16, b, '#d6e25a', '#7d9a22', HUD.boss);
   }
   if (G.practice) text(g, `練習模式　打倒 ${G.stat.ko}　最大連擊 ${G.stat.best}${h.who === 'garlic' && gLevel(h) ? `　攻速 +${gLevel(h) * 5}%` : ''}`, 24, 94, 15, '#fff3d6', { align: 'left', line: 4, weight: 700 });
+  else text(g, `打倒 ${G.stat.ko}`, 24, 94, 17, '#fff3d6', { align: 'left', line: 4, weight: 700 });
   if (G.combo > 1) {
     if (G.combo !== HUD.lastCombo) HUD.pop = 1;
     HUD.pop *= .85; g.save(); g.translate(W - 118, 136); g.rotate(-.06); g.scale(1 + HUD.pop * .4, 1 + HUD.pop * .4); g.globalAlpha = Math.min(1, G.comboT / 20);
@@ -411,7 +412,7 @@ const Menu = {
     text(g, m.msg || '選好格子後按確定，再按想用的按鍵。方向鍵和 WASD 固定用來移動。', W / 2, 520, 15.5, m.msg ? '#ffb39a' : '#cbb8cf', { weight: 700 });
   },
   result(g) {
-    const s = G.stat, sec = s.time / 60, pts = (sec < 200 ? 2 : sec < 300 ? 1 : 0) + (s.taken < 60 ? 2 : s.taken < 140 ? 1 : 0) + (s.best >= 25 ? 2 : s.best >= 12 ? 1 : 0) - s.retry;
+    const s = G.stat, sec = s.time / 60, pts = (sec < 200 ? 2 : sec < 300 ? 1 : 0) + (s.taken < 100 ? 2 : s.taken < 220 ? 1 : 0) + (s.best >= 80 ? 2 : s.best >= 40 ? 1 : 0) - s.retry;
     const [r, c] = pts >= 6 ? ['S', '#ffd23e'] : pts >= 4 ? ['A', '#ff8a5a'] : pts >= 2 ? ['B', '#8ad4ff'] : ['C', '#cbb8cf'];
     text(g, '夜市恢復和平！', W / 2, 76, 50, '#ffcf5a', { line: 10 });
     [['時間', `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`], ['最大連擊', s.best], ['打倒敵人', s.ko], ['受到傷害', s.taken], ['再挑戰', `${s.retry} 次`]].forEach(([a, b], i) => { text(g, a, 330, 156 + i * 42, 23, '#fff3d6', { align: 'left', line: 5 }); text(g, b, 570, 156 + i * 42, 26, '#fff', { align: 'right', line: 5 }); });

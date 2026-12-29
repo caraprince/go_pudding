@@ -51,13 +51,21 @@ const FOES = {
   boss: { name: '榴槤大王', hp: 540, w: 112, h: 132, spd: 1.7, range: 140, wind: 42, act: [4, 10], rec: 56, dmg: 17, box: [-30, 160, 0, 150], armor: 1, cool: [65, 120] }
 };
 
-// 關卡：走到 x 就鎖住畫面，打完一波再出下一波。[種類, 戰線, 從哪邊進場]
+// 關卡：走到 x 就鎖住畫面，打完一波再出下一波。每一波：first 開場就出現的敵人 [種類, 戰線, 從哪邊進場]，
+// n 之後陸續補上的小兵總數，max 場上最多同時幾個，mix 補哪些小兵。頭目那一波的小兵會一直補到 n，頭目倒了就結束
 const ZONES = [
-  { x: 240, waves: [[['spoon', 1, 1], ['spoon', 0, 1]], [['spoon', 2, 1], ['spoon', 1, -1], ['spoon', 0, 1]]] },
-  { x: 1100, waves: [[['chili', 1, 1], ['spoon', 0, 1], ['spoon', 2, 1]], [['chili', 0, -1], ['chili', 2, 1], ['spoon', 1, 1], ['spoon', 1, -1]]] },
-  { x: 2000, waves: [[['durian', 1, 1], ['spoon', 0, 1]], [['spoon', 0, -1], ['spoon', 2, 1], ['chili', 1, 1], ['spoon', 1, -1], ['chili', 0, 1]]] },
-  { x: 2900, boss: 1, waves: [[['boss', 1, 1]]] }
+  { x: 240, waves: [
+    { first: [['spoon', 1, 1], ['spoon', 0, 1], ['spoon', 2, 1]], n: 7, max: 8, mix: ['spoon'] },
+    { first: [['spoon', 2, 1], ['spoon', 1, -1], ['spoon', 0, 1], ['spoon', 1, 1]], n: 14, max: 11, mix: ['spoon'] }] },
+  { x: 1100, waves: [
+    { first: [['chili', 1, 1], ['spoon', 0, 1], ['spoon', 2, 1], ['spoon', 1, 1]], n: 14, max: 12, mix: ['spoon', 'spoon', 'spoon', 'spoon', 'chili'] },
+    { first: [['chili', 0, -1], ['chili', 2, 1], ['spoon', 1, 1], ['spoon', 1, -1]], n: 20, max: 14, mix: ['spoon', 'spoon', 'spoon', 'spoon', 'chili'] }] },
+  { x: 2000, waves: [
+    { first: [['durian', 1, 1], ['spoon', 0, 1], ['spoon', 2, 1]], n: 16, max: 14, mix: ['spoon', 'spoon', 'spoon', 'chili'] },
+    { first: [['durian', 0, -1], ['durian', 2, 1], ['spoon', 1, 1], ['spoon', 1, -1]], n: 28, max: 16, mix: ['spoon', 'spoon', 'spoon', 'spoon', 'chili'] }] },
+  { x: 2900, boss: 1, waves: [{ first: [['boss', 1, 1]], n: 24, max: 7, mix: ['spoon', 'spoon', 'spoon', 'chili'] }] }
 ];
+const MOB_HP = .6;                                // 關卡裡的小兵數量多，體力打折，才掃得倒
 const STAGE_END = 2900 + VW;
 
 // 練習模式：畫面不捲動，敵人倒了就補。設定在暫停選單
@@ -77,7 +85,7 @@ function newHero(who = 'herb') {                  // who：herb 香菜布丁、e
 function startGame(zone = 0, keep = null, who) {
   G.hero = newHero(who);
   G.foes = []; G.shots = []; G.fx = []; G.items = [];
-  G.zone = zone; G.wave = -1; G.locked = false; G.waveWait = 0;
+  G.zone = zone; G.wave = -1; G.locked = false; G.waveWait = 0; G.left = G.cap = G.addWait = 0;
   G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam; G.camY = 0;
   if (zone) { G.hero.x = G.cam + 200; G.hero.mp = 60; }
   G.shake = 0; G.stop = 0; G.slow = 0; G.flash = 0; G.dark = 0;
@@ -165,9 +173,11 @@ function stepStage() {
     G.camMin = Math.max(G.camMin, G.cam - 200);
     if (z && G.cam > z.x - 3) { G.cam = G.camMin = z.x; G.locked = true; G.wave = -1; G.waveWait = 10; G.goT = 0; if (z.boss) Sound.music('boss'); }
   } else if (G.mode === 'play') {
-    if (!G.foes.some(f => f.state !== 'dead')) {
+    const w = z.waves[G.wave];
+    if (w && G.left > 0 && !(G.boss && G.boss.hp <= 0)) reinforce(w);
+    else if (!G.foes.some(f => f.state !== 'dead')) {
       if (G.waveWait > 0) G.waveWait--;
-      else if (++G.wave < z.waves.length) { z.waves[G.wave].forEach((w, i) => spawn(w[0], w[1], w[2], i * 22)); G.waveWait = 45; }
+      else if (++G.wave < z.waves.length) { const w = z.waves[G.wave]; w.first.forEach((o, i) => spawn(o[0], o[1], o[2], i * 22)); G.left = w.n; G.cap = w.max; G.addWait = 50; G.waveWait = 45; }
       else {
         G.locked = false; G.zone++;
         if (G.zone >= ZONES.length) { G.mode = 'win'; G.endT = 0; h.state = h.y > 0 ? 'free' : 'win'; h.t = 0; Sound.music(null); Sound.play('win'); }
@@ -178,11 +188,19 @@ function stepStage() {
   if (G.goT) G.goT++;
   if (G.mode === 'win' || G.mode === 'lose') G.endT++;
 }
+// 小兵倒了就從兩邊補進來，挑人最少的戰線
+function reinforce(w) {
+  const live = G.foes.filter(f => f.hp > 0);
+  if (--G.addWait > 0 || live.length >= w.max) return;
+  G.addWait = 10; G.left--;
+  const crowd = l => live.filter(f => f.lane === l).length, lane = [0, 1, 2].sort((a, b) => crowd(a) - crowd(b) || Math.random() - .5)[0];
+  spawn(pick(w.mix), lane, Math.random() < .6 ? 1 : -1);
+}
 const bounds = () => [G.cam + 40, G.cam + VW - 40];
 
 function spawn(kind, lane, side, delay = 0) {
-  const d = FOES[kind];
-  const f = { id: uid++, kind, d, x: side > 0 ? G.cam + VW + 70 + delay : G.cam - 70 - delay, y: 0, vx: 0, vy: 0, lane, z: lane, face: -side, hp: d.hp, hpMax: d.hp, w: d.w, h: d.h, state: 'enter', t: -delay, age: Math.floor(rand(0, 100)), cool: rand(20, 70), laneCool: 60, juggle: 0, slot: rand(-1, 1), flash: 0, armorHp: 0, color: pick(['#e2483d', '#3f7fd9', '#e6a12c']) };
+  const d = FOES[kind], hp = Math.round(d.hp * (!G.practice && (kind === 'spoon' || kind === 'chili') ? MOB_HP : 1));
+  const f = { id: uid++, kind, d, x: side > 0 ? G.cam + VW + 70 + delay : G.cam - 70 - delay, y: 0, vx: 0, vy: 0, lane, z: lane, face: -side, hp, hpMax: hp, chain: 0, chainT: 0, w: d.w, h: d.h, state: 'enter', t: -delay, age: Math.floor(rand(0, 100)), cool: rand(20, 70), laneCool: 60, juggle: 0, slot: rand(-1, 1), flash: 0, armorHp: 0, color: pick(['#e2483d', '#3f7fd9', '#e6a12c']) };
   if (kind === 'boss') { G.boss = f; f.summon = false; }
   G.foes.push(f);
 }
@@ -491,7 +509,8 @@ function strike(f, m, dir, fromX, ult) {
   if (f.state === 'dead' || f.state === 'swirl' || f.state === 'getup' || f.state === 'enter' && f.t < 0 || (f.state === 'down' && !ult)) return false;
   const h = G.hero;
   G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo);
-  const back = h.who === 'garlic' ? gBehind(h, f, fromX) : 1, dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (G.combo - 1) * (h.s.fade || .025)) * (f.state === 'dizzy' ? 1.4 : 1) * back));
+  f.chain = G.time - f.chainT < 110 ? f.chain + 1 : 1; f.chainT = G.time;      // 連續打同一個敵人，傷害才會遞減
+  const back = h.who === 'garlic' ? gBehind(h, f, fromX) : 1, dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (f.chain - 1) * (h.s.fade || .025)) * (f.state === 'dizzy' ? 1.4 : 1) * back));
   f.hp -= dmg; f.flash = 5; h.landed = true;
   if (!ult) h.mp = Math.min(100, h.mp + (h.s.gain || 2.6));
   const big = m.stop > 7, hx = (f.x * 2 + (fromX + dir * 60)) / 3, hy = f.y + f.h * .55;
@@ -501,8 +520,8 @@ function strike(f, m, dir, fromX, ult) {
   Sound.play(big ? 'hitBig' : 'hit');
   const dead = f.hp <= 0, air = f.y > 0 || f.state === 'air';
   if (dead) {
-    G.stat.ko++;
-    if (f.kind === 'boss') { G.slow = 90; G.flash = 10; G.foes.forEach(o => { if (o !== f && o.hp > 0) { o.hp = 0; launch(o, Math.sign(o.x - f.x) * 6, 9); } }); }
+    knockOut(f);
+    if (f.kind === 'boss') { G.slow = 90; G.flash = 10; G.foes.forEach(o => { if (o !== f && o.hp > 0) { o.hp = 0; knockOut(o); launch(o, Math.sign(o.x - f.x) * 6, 9); } }); }
     launch(f, dir * Math.max(6, Math.abs(m.launch?.[0] || 0)), Math.max(8, m.launch?.[1] || 0)); if (m.launch?.[1] < 0) f.vy = m.launch[1];
     f.bowl = 1;
     return true;
@@ -518,6 +537,11 @@ function strike(f, m, dir, fromX, ult) {
   else { setState(f, 'hurt'); f.vx = dir * (m.kb || 3); f.stun = 24; }
   f.atk = null;
   return true;
+}
+function knockOut(f) {                            // 倒下的敵人在空中再被打到，不會重複算
+  const h = G.hero; if (f.ko) return;
+  f.ko = 1;
+  if (++G.stat.ko % 50 === 0) { fx('word', { s: `打倒 ${G.stat.ko} 個！`, x: h.x, y: h.y + 190, z: h.z, vy: .4, life: 70, color: '#ffd23e', size: 46 }); Sound.play('item'); }
 }
 function launch(f, vx, vy) { setState(f, 'air'); f.vx = vx; f.vy = vy; if (f.y <= 0) f.y = 1 + (f.hopY || 0); if (f.hop) f.hop.h = f.hopY = 0; f.juggle++; f.spin = f.face * vx > 0 ? -1 : 1; f.hitOthers = new Set(); f.bounces = 0; f.atk = null; f.windup = 0; }
 function makeDizzy(f) { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word', { s: '暈頭轉向！', x: f.x, y: f.h + 40, z: f.z, vy: .5, life: 46, color: '#ffe66b' }); Sound.play('parry'); }
@@ -568,13 +592,13 @@ function stepFoe(f) {
       if (f.lost > 0) f.lost--; else f.face = dx > 0 ? 1 : -1;
       let v = 0;
       if (alive) {
-        // 練習模式敵人很多時，同一條線上的往後排隊，也不會全部擠到同一條線
-        const many = G.practice && Practice.count > 6, mates = l => G.foes.filter(o => o !== f && o.lane === l && o.hp > 0), queue = many ? mates(f.lane).filter(o => o.kind !== 'chili' && (o.x - h.x) * dx < 0 && Math.abs(o.x - h.x) < dist).length * 46 : 0;
+        // 敵人很多時，同一條線上的往後排隊，也不會全部擠到同一條線
+        const cap = G.practice ? Practice.count : G.cap, many = cap > 6, mates = l => G.foes.filter(o => o !== f && o.lane === l && o.hp > 0), queue = many ? mates(f.lane).filter(o => o.kind !== 'chili' && (o.x - h.x) * dx < 0 && Math.abs(o.x - h.x) < dist).length * 46 : 0;
         const want = f.kind === 'chili' ? clamp(dist, 300, 600) : (same ? d.range * .72 : 130 + f.slot * 50) + queue;
         if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
-        if (!same && f.laneCool <= 0 && dist < 900 && !(many && mates(f.lane + Math.sign(h.lane - f.lane)).length > Practice.count * .45)) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
+        if (!same && f.laneCool <= 0 && dist < 900 && !(many && mates(f.lane + Math.sign(h.lane - f.lane)).length > cap * .45)) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
         const crowd = G.foes.filter(o => o !== f && busy(o)).length;
-        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < (G.practice ? Math.max(2, Math.ceil(Practice.count / 5)) : 2) && f.x > L && f.x < R) tryAttack(f, dist, same);
+        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < Math.max(2, Math.ceil(cap / (G.practice ? 5 : 4))) && f.x > L && f.x < R) tryAttack(f, dist, same);
         for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
       }
       if (f.state === 'move') f.vx = lerp(f.vx, v, .15);
@@ -751,7 +775,7 @@ function stepShot(s) {
   }
 }
 function drop(f) {
-  const kind = f.kind === 'durian' ? 'pudding' : Math.random() < .3 ? (Math.random() < .5 ? 'pudding' : 'herb') : null;
+  const kind = f.kind === 'durian' ? 'pudding' : Math.random() < (G.practice ? .3 : .12) ? (Math.random() < .5 ? 'pudding' : 'herb') : null;
   if (kind && f.kind !== 'boss') G.items.push({ kind, x: f.x, y: 20, vy: 7, z: f.lane, life: 900, age: 0 });
 }
 function stepItem(s) {
