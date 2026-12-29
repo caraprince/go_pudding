@@ -185,10 +185,10 @@ const Input = {
 };
 
 const TOUCH_BUTTONS = [
-  { a: 'light', t: '輕', x: 778, y: 462, r: 38 }, { a: 'heavy', t: '魔', egg: '重', x: 862, y: 408, r: 38 },
-  { a: 'jump', t: '跳', x: 890, y: 490, r: 34 }, { a: 'magic', t: '旋', egg: '盤', x: 780, y: 374, r: 30 },
+  { a: 'light', t: '輕', x: 778, y: 462, r: 38 }, { a: 'heavy', t: '魔', egg: '重', garlic: '重', x: 862, y: 408, r: 38 },
+  { a: 'jump', t: '跳', x: 890, y: 490, r: 34 }, { a: 'magic', t: '旋', egg: '盤', garlic: '影', x: 780, y: 374, r: 30 },
   { a: 'dash', t: '閃', x: 694, y: 492, r: 34 }, { a: 'guard', t: '防', x: 612, y: 492, r: 30 },
   { a: 'laneUp', t: '↑', x: 694, y: 336, r: 28 }, { a: 'laneDown', t: '↓', x: 694, y: 412, r: 28 },
   { a: 'pause', t: 'Ⅱ', x: 926, y: 34, r: 20 }
 ];
-const touchName = b => (G.hero?.who === 'egg' && b?.egg) || b?.t || '';      // 皮蛋布丁的按鈕名稱不同
+const touchName = b => b?.[G.hero?.who] || b?.t || '';      // 皮蛋布丁、蒜頭布丁的按鈕名稱不同

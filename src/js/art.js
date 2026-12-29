@@ -420,6 +420,7 @@ function drawTrail(g, e) {
 
 function drawHero(g, e) {
   if (e.who === 'egg') { drawWarrior(g, e); return; }
+  if (e.who === 'garlic') { drawGarlic(g, e); return; }
   const p = heroPose(e), min = v => Math.abs(v) < .35 ? (v < 0 ? -.35 : .35) : v;      // 轉身時不要扁成一條線
   const flip = p.turn && !p.flat && Math.cos(p.turn) < 0 ? -1 : 1, body = spine(p), head = headSpine(p, body), leaf = leafSpot(p, head, flip);
   g.save();
@@ -450,7 +451,7 @@ function drawGhost(g, f) {
   if (!f.img) {
     const i = GHOST.n++ % 12, c = pool[i] ||= document.createElement('canvas'), o = c.getContext('2d');
     c.width = c.height = size * k;
-    o.scale(k, k); o.translate(size / 2, size * .7); drawHero(o, f.e);
+    o.scale(k, k); o.translate(size / 2, size * .7); if (f.e.who === 'garlic') { drawGarlic(o, f.e, 1); gTint(o, c); } else drawHero(o, f.e);
     f.img = c;
   }
   g.drawImage(f.img, -size / 2, -size * .7, size, size);

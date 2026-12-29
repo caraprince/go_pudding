@@ -1,0 +1,406 @@
+// Copyright 2026 caraprince
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+// 蒜頭布丁（速度型）：能力、招式、動作、判定和特效。目前只在練習模式出場，h.who 是 'garlic' 時用這裡的規則。
+// 外形沿用 art.js 的史萊姆，換上糖漿（IMG.gglaze）、蒜頭（IMG.bulb）和蒜苗葉（IMG.sprout）。
+
+const SWIFT = { ...HERO, hp: 90, walk: 5.6, run: 10.5, gain: 2.2, fade: .012 };      // fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢
+
+/* 欄位跟 MOVES 一樣。quick 出招中隨時可以用閃躲取消；both 前後都打得到，敵人往外飛 */
+Object.assign(MOVES, {
+  s1: { dur: 18, act: [4, 8], box: [0, 118, 0, 125], dmg: 4, kb: 2, stop: 2, next: 9, push: 2.4, quick: 1, snd: 'swing', trail: 1 },
+  s2: { dur: 18, act: [4, 8], box: [0, 118, 0, 130], dmg: 4, kb: 2, stop: 2, next: 9, push: 2.2, quick: 1, snd: 'swing', trail: 1 },
+  s3: { dur: 18, act: [4, 8], box: [0, 130, 0, 125], dmg: 5, kb: 2, stop: 2, next: 9, push: 3, quick: 1, snd: 'swing', trail: 1 },
+  s4: { dur: 20, act: [5, 9], box: [0, 138, 0, 105], dmg: 5, kb: 2, stop: 3, next: 11, push: 2.4, quick: 1, snd: 'swing', trail: 1 },
+  s5: { dur: 28, act: [7, 13], box: [0, 172, 0, 100], dmg: 8, launch: [10, 5.5], power: 2, stop: 7, next: 20, push: 5, quick: 1, snd: 'swingBig', trail: 1 },
+  rise: { dur: 32, act: [6, 13], box: [-5, 104, 0, 165], dmg: 8, launch: [1.2, 14.2], power: 2, stop: 6, next: 15, push: 2.4, quick: 1, snd: 'swingBig', trail: 1 },
+  whirl: { dur: 48, act: [7, 34], box: [-102, 102, 0, 120], both: 1, dmg: 4, kb: .5, rehit: 8, power: 1, stop: 2, next: 40, snd: 'wind', end: { dmg: 8, launch: [12, 7], power: 3, bowl: 1, stop: 10 } },
+  dart: { dur: 14, act: [5, 6], box: null, dmg: 4, next: 10, quick: 1, snd: 'swing' },
+  dart5: { dur: 38, act: [5, 6], box: null, dmg: 4, next: 34, snd: 'swing' },
+  slip: { dur: 32, act: [5, 20], box: [-26, 56, 0, 70], dmg: 10, kb: 1, power: 1, stop: 6, next: 24, snd: 'slide' },
+  blink: { dur: 22, act: [6, 12], box: null, dmg: 0, next: 15, cost: 20, snd: 'blink' },
+  a1: { dur: 13, act: [3, 7], box: [-10, 112, -45, 115], dmg: 4, air: 1, stop: 2, next: 7, quick: 1, snd: 'swing', trail: 1 },
+  a2: { dur: 13, act: [3, 7], box: [-10, 112, -45, 125], dmg: 4, air: 1, stop: 2, next: 7, quick: 1, snd: 'swing', trail: 1 },
+  a3: { dur: 13, act: [3, 7], box: [-10, 112, -45, 115], dmg: 4, air: 1, stop: 2, next: 7, quick: 1, snd: 'swing', trail: 1 },
+  a4: { dur: 24, act: [4, 15], box: [-98, 98, -45, 120], both: 1, dmg: 7, launch: [8, 5], power: 2, air: 1, stop: 6, next: 20, quick: 1, snd: 'swingBig' },
+  dive: { dur: 38, act: [8, 24], box: [-34, 56, -30, 84], dmg: 10, launch: [3, 8], power: 2, stop: 5, next: 32, snd: 'swingBig' },
+  adash: { dur: 22, act: [3, 15], box: null, dmg: 0, next: 9, snd: 'slide' },
+  cut: { dur: 78, act: [14, 58], box: null, dmg: 8, kb: 0, power: 1, stop: 2, next: 70, cost: 50, snd: 'ult', end: { dmg: 8, launch: [6, 9], power: 3, stop: 12 } },
+  drill: { dur: 80, act: [14, 56], box: null, dmg: 6, kb: .3, power: 1, rehit: 8, stop: 2, next: 74, cost: 50, snd: 'ult', end: { dmg: 15, launch: [9, 10], power: 3, stop: 9 } },
+  clone: { dur: 132, act: [22, 104], box: null, dmg: 5, power: 1, next: 124, cost: 100, snd: 'ult', end: { dmg: 60, launch: [11, 12], power: 3, stop: 14 } }
+});
+const G_COMMANDS = [['clone', 'UDBF'], ['cut', 'FF'], ['drill', 'DU']];
+const DART = { max: 5, from: 46, y: 46, far: 235, v: 15 };              // 飛鏢最多幾發、從哪裡射出、飛多遠（約三個身長）、多快
+const BLINK = { far: 232, at: 9 };                                      // 蒜影步移動多遠、第幾格換位置
+const SLIP = { far: 235, from: 4, to: 21 }, slipRun = t => easeOut(clamp((t - SLIP.from) / (SLIP.to - SLIP.from), 0, 1));
+const DIVE = { vx: 13.5, vy: 14.5 };                                    // 俯衝往前、往下的速度
+const CUT = { far: 330, from: 14, to: 58, end: 66, high: [14, 44, 4, 56, 24] };      // 連斬來回的距離、第幾格開始和結束、最後一下、五趟各自的高度
+const cutAt = t => { const { far, from, to } = CUT, u = clamp((t - from) / (to - from), 0, .9999) * 5, n = Math.floor(u), k = u - n; return [n % 2 ? far * (1 - k) : far * k, n % 2 ? -1 : 1, n]; };
+const DRILL = { r: 168, high: 128, up: 13, top: 50, down: 74, hits: 5 };      // 螺旋的半徑、升多高、升空、到頂、落地是第幾格
+const CLONE = { ahead: 300, r: 330, from: 24, dash: 90, hit: 97, out: 104, tick: 5, hits: 12 };      // 分身圍住前方多遠、範圍半徑、幾格開始繞、開始往中心衝、最後一擊、現身
+const ringR = t => lerp(270, 88, smooth((t - 26) / 62)), ringA = t => TURN * 2.6 * clamp((t - 22) / 66, 0, 1) ** 1.7, cloneRun = t => 1.05 * clamp((t - 94) / 20, -.35, .5);
+const HASTE = { every: 10, step: .05, max: 3 };                          // 越打越快：每幾下加快多少，最多加幾次
+const DODGED = { window: 10, slow: 30, mp: 10 };                         // 完美閃躲：閃開後幾格內被打到才算、周圍慢多久、回多少能量
+const BACKSTAB = 1.5;
+
+/* ───── 動作 ───── */
+// 姿勢欄位跟 POSE 一樣；lr 是蒜頭相對頭頂的角度，ls 蒜頭大小；fa 葉子再轉多少，fl 葉子多長，fw 葉子張多開；fan 葉子像螺旋槳水平張開多少；turn 自轉；see 看得到多少
+const GPOSE = { ...POSE, fa: 0, fl: 1, fw: 1, fan: 0, see: 1 }, GWIDE = .88, BULB = { up: 7, k: .118, neck: 140 };
+const G_ANIM = {
+  s1: [[0, { bend: -.1, hr: -.3 }], [3, { bend: -.26, hr: -1, hl: 1.15, hx: -6 }], [5, { bend: .2, hr: .7, hl: 1.45, hx: 8, fl: 1.6, fw: .6 }], [7, { bend: .36, hr: 1.5, hl: 1.65, hx: 16, hw: .88, fl: 1.9, fw: .55 }], [10, { bend: .34, hr: 1.6, hl: 1.4, hx: 15, hw: .9, fl: 1.5, fw: .7 }], [18, {}]],
+  s2: [[0, { bend: .3, hr: 1.4, hl: 1.3, hx: 14 }], [3, { bend: .42, hr: 1.8, hl: 1.25, hx: 15, hy: 4, qy: .9, qx: 1.06 }], [5, { bend: .22, hr: 1, hl: 1.55, hx: 13, hw: .88, fl: 1.7, fw: .55 }], [7, { bend: 0, hr: .1, hl: 1.7, hy: -7, hw: .86, fl: 1.9, fw: .55 }], [10, { bend: -.16, hr: -.5, hl: 1.35, fl: 1.4, fw: .7 }], [18, {}]],
+  s3: [[0, { bend: -.16, hr: -.5, bx: 4 }], [3, { bend: -.2, hr: -.85, hl: 1.2, hx: -4, bx: 8 }], [5, { bend: .24, hr: .8, hl: 1.5, hx: 9, bx: 14, fl: 1.7, fw: .55 }], [7, { bend: .4, hr: 1.65, hl: 1.7, hx: 17, hy: 2, hw: .87, bx: 18, fl: 2, fw: .5 }], [10, { bend: .36, hr: 1.75, hl: 1.45, hx: 16, hw: .9, bx: 18, fl: 1.5, fw: .7 }], [18, { bx: 18 }]],
+  s4: [[0, { bend: .28, hr: 1.2, hl: 1.3, hx: 12 }], [3, { flat: 1, spin: 2.7, rise: 6, far: -56, bend: .26, hl: 1.35, hw: .9 }], [5, { flat: 1, spin: 2.2, rise: 9, far: -48, bend: .3, hl: 1.5, hw: .88, fl: 1.5, fw: .6 }], [8, { flat: 1, spin: .1, rise: 13, far: -34, bend: .34, hl: 1.65, hw: .86, fl: 2, fw: .5 }], [11, { flat: 1, spin: -.15, rise: 14, far: -40, bend: .28, hl: 1.5, hw: .88, fl: 1.5, fw: .7 }], [20, {}]],
+  s5: [[0, { hr: -.1 }], [5, { bend: -.3, hr: -.7, hl: .84, hx: -12, qx: 1.08, qy: .92, fl: .8 }], [7, { flat: 1, rise: 13, bend: .34, far: -34, hl: 1.75, hw: .84, bx: 10, fl: 2, fw: .38 }], [10, { flat: 1, rise: 13, bend: .42, far: -18, hl: 2, hw: .8, bx: 16, fl: 2.4, fw: .32 }], [14, { flat: 1, rise: 13, bend: .36, far: -28, hl: 1.8, hw: .82, bx: 14, fl: 1.9, fw: .4 }], [20, { bend: -.06, hr: -.25, hl: .95, bx: 6 }], [28, {}]],
+  rise: [[0, { bend: .18, hr: .7 }], [5, { bend: .46, hr: 1.8, hl: 1.25, hx: 14, hy: 4, qy: .82, qx: 1.12 }], [7, { bend: .34, hr: 1.3, hl: 1.6, hx: 15, hw: .88, fl: 1.7, fw: .55 }], [10, { bend: 0, st: 1.14, hr: .1, hl: 1.95, hy: -8, hw: .84, qy: 1.1, qx: .92, fl: 2.1, fw: .5 }], [15, { bend: -.16, hr: -.5, hl: 1.5, hy: -4, br: -.12, fl: 1.7, fw: .6 }], [24, { hr: -.15, qy: 1.05, qx: .96 }], [32, {}]],
+  whirl: [[0, { bend: .1, hr: .3 }], [6, { qy: .8, qx: 1.14, hr: -.2, fl: .8 }], [10, { qy: 1.14, qx: .92, fan: 1, by: -4, br: .1 }], [30, { qy: 1.18, qx: .9, fan: 1.2, by: -5, br: .13 }], [35, { qy: 1.05, fan: .9 }], [41, { qy: .88, qx: 1.1, fan: 0, hr: .15 }], [48, {}]],
+  dart: [[0, { hr: -.1 }], [3, { bend: -.2, hr: -.85, hl: 1.15, hx: -7 }], [5, { bend: .28, hr: .9, hl: 1.45, hx: 13, hw: .9, fl: 1.4, fw: .7 }], [7, { bend: .28, hr: 1, hl: 1.35, hx: 12, hw: .92 }], [14, {}]],
+  slip: [[0, { br: .1, qy: .92 }], [4, { br: -.1, qy: .66, qx: 1.24, hr: -.3 }], [6, { qy: .56, qx: 1.42, bend: .5, hr: .9, hl: 1.1, hx: 10, fa: -2.25, fl: 2.1, fw: .62 }], [18, { qy: .56, qx: 1.42, bend: .5, hr: .9, hl: 1.1, hx: 10, fa: -2.25, fl: 2.1, fw: .62 }], [22, { qy: .76, qx: 1.18, hr: -.45, bend: -.2, fa: -.3 }], [27, { qy: 1.06, qx: .96, hr: .15 }], [32, {}]],
+  blink: [[0, {}], [4, { qy: .72, qx: 1.18, hr: .1 }], [6, { qy: 1.3, qx: .5, hr: .2, see: .8 }], [7, { qy: 1.4, qx: .22, see: 0 }], [11, { qy: 1.4, qx: .22, see: 0 }], [13, { qy: 1.24, qx: .7, hr: .15, see: 1 }], [16, { qy: .86, qx: 1.12, hr: -.2 }], [22, {}]],
+  a1: [[0, { br: -.12, hr: -.6 }], [3, { br: .1, bend: .15, hr: .6, hl: 1.5, hx: 10, hw: .9, fl: 1.6, fw: .6 }], [5, { br: .15, bend: .25, hr: 1.3, hl: 1.65, hx: 14, hw: .88, fl: 1.9, fw: .55 }], [8, { br: .14, bend: .28, hr: 1.5, hl: 1.4, hx: 13, hw: .9, fl: 1.5, fw: .7 }], [13, { hr: .9 }]],
+  a2: [[0, { br: .14, bend: .28, hr: 1.5, hl: 1.3, hx: 13 }], [3, { br: 0, hr: .8, hl: 1.6, hx: 11, hw: .88, fl: 1.7, fw: .55 }], [5, { br: -.08, bend: -.05, hr: .05, hl: 1.7, hy: -6, hw: .87, fl: 1.9, fw: .55 }], [8, { br: -.12, bend: -.16, hr: -.5, hl: 1.35, fl: 1.4, fw: .7 }], [13, { hr: -.5 }]],
+  a4: [[0, { br: -.1, hr: -.5 }], [4, { qy: .84, qx: 1.1, hr: -.1, fl: .9 }], [6, { qy: 1.12, qx: .93, fan: 1 }], [14, { qy: 1.14, qx: .92, fan: 1.25 }], [18, { fan: .2 }], [24, {}]],
+  dive: [[0, {}], [5, { br: -.35, qy: .84, qx: 1.1, hr: -.3 }], [8, { br: 1.5, qy: 1.05, qx: .96 }], [10, { br: 2.2, qy: 1.2, qx: .88, fa: -2.35, fl: 2.1, fw: .62 }], [23, { br: 2.2, qy: 1.24, qx: .86, fa: -2.35, fl: 2.1, fw: .62 }], [27, { br: 5.4, qy: .8, qx: 1.14 }], [31, { br: TURN, qy: .82, qx: 1.14 }], [38, { br: TURN }]],
+  adash: [[0, { qy: .8, qx: 1.14 }], [3, { br: 1.3, qy: 1.12, qx: .9, fa: -2.35, fl: 2.1, fw: .62 }], [6, { br: 1.42, qy: 1.3, qx: .8, fa: -2.35, fl: 2.1, fw: .62 }], [13, { br: 1.42, qy: 1.26, qx: .82, fa: -2.35, fl: 2.1, fw: .62 }], [17, { br: .2, qy: .92, qx: 1.08, hr: -.3 }], [22, {}]],
+  cut: [[0, {}], [8, { qy: .66, qx: 1.24, hr: -.2, bend: -.1 }], [13, { qy: .7, qx: 1.2, br: .15, hr: .2 }], [15, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [57, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [61, { bend: .3, hr: 1.1, hl: 1.2, qy: .74, qx: 1.2, fa: -.6, fl: 1.2 }], [69, { bend: .1, hr: .3 }], [78, {}]],
+  drill: [[0, {}], [10, { qy: .62, qx: 1.28 }], [14, { qy: 1.24, qx: .84, fan: .8 }], [20, { qy: 1.22, qx: .86, fan: 1.25 }], [52, { qy: 1.2, qx: .87, fan: 1.35 }], [58, { qy: .9, qx: 1.1, fan: .3 }], [68, { qy: 1.08, qx: .94 }], [74, { qy: .8, qx: 1.14 }], [80, {}]],
+  clone: [[0, {}], [14, { qy: .7, qx: 1.2 }], [20, { qy: 1.16, qx: .88 }], [26, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [88, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [93, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [104, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [110, { bend: .3, hr: 1, qy: .76, qx: 1.18 }], [122, { hr: -.1 }], [132, {}]]
+};
+G_ANIM.a3 = G_ANIM.a1;
+const G_LAG = { s1: 1, s2: 1, s3: 1, s4: .6, s5: .3, rise: 1, dart: .8, a1: .8, a2: .8, a3: .8 };
+const G_TURN = { whirl: [7, 38, 4], a4: [4, 18, 1], dive: [9, 25, 3], drill: [12, 60, 7] };      // 自轉：[開始, 結束, 幾圈]
+const gTurn = (m, t) => { const q = G_TURN[m]; return !q || t <= q[0] || t >= q[1] ? 0 : TURN * q[2] * ((t - q[0]) / (q[1] - q[0])); };
+
+G_ANIM.dart5 = [...G_ANIM.dart.slice(0, 4), [16, { bend: .2, hr: .8, hl: 1.15, hx: 9, qy: .94, qx: 1.05 }], [26, { bend: -.08, hr: -.3, qy: .97 }], [38, {}]]; G_LAG.dart5 = .8;
+/* ───── 表情：平常半瞇著眼，歪嘴露齒笑 ───── */
+drawEye.cool = (g, x, y, s, lx, ly) => { drawEye.squint(g, x, y, s, lx, ly); g.save(); g.strokeStyle = '#9a62b0'; g.lineWidth = 9; g.beginPath(); g.arc(x + lx, y + ly, 58, .65, 2.5); g.stroke(); g.restore(); };
+function grin(g, w, open) {                       // 往右上翹的嘴，上排牙齒
+  const m = new Path2D(`M${-w} -318Q20 -296 ${w + 8} -366Q${w} ${-300 + open} 12 ${-286 + open}Q${-w * .6} ${-286 + open} ${-w} -318Z`);
+  g.fillStyle = '#6d211c'; g.fill(m); g.save(); g.clip(m); g.fillStyle = '#fff'; const q = new Path2D(`M${-w - 20} -360L${w + 40} -400L${w + 10} ${-322 + open * .2}Q20 ${-276 + open * .25} ${-w - 20} ${-300 + open * .2}Z`); g.fill(q); g.restore(); g.stroke(m);
+}
+Object.assign(drawMouth, { grin(g) { grin(g, 90, 14); }, laugh(g) { grin(g, 104, 62); } });
+Object.assign(FACES, {
+  g_calm: { eyes: 'cool', mouth: 'grin' }, g_aim: { eyes: 'cool', mouth: 'line', look: [16, 0] }, g_cut: { eyes: 'cool', mouth: 'laugh', look: [14, 0] }, g_wild: { mouth: 'laugh', look: [10, 0] }, g_wink: { eyes: 'wink', mouth: 'grin' },
+  g_up: { eyes: 'wide', mouth: 'laugh', look: [6, -22] }, g_down: { eyes: 'wide', mouth: 'grin', look: [10, 18] }, g_shut: { eyes: 'shut', mouth: 'grin' }, g_spin: { eyes: 'tight', mouth: 'laugh' }, g_happy: { eyes: 'happy', mouth: 'laugh' }, g_guard: { eyes: 'squint', mouth: 'teeth' }, g_strain: { eyes: 'tight', mouth: 'line' }
+});
+const G_FACE = {
+  s1: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s2: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s3: [[0, 'cut'], [13, 'calm']], s4: [[0, 'aim'], [5, 'wild'], [14, 'calm']], s5: [[0, 'aim'], [6, 'wild'], [18, 'wink']],
+  rise: [[0, 'aim'], [6, 'up'], [26, 'calm']], whirl: [[0, 'aim'], [8, 'spin'], [36, 'wink']], dart: [[0, 'aim'], [5, 'cut'], [11, 'calm']], slip: [[0, 'aim'], [21, 'wink']], blink: [[0, 'aim'], [4, 'shut'], [12, 'calm'], [16, 'wink']],
+  a1: [[0, 'cut']], a2: [[0, 'cut']], a3: [[0, 'cut']], a4: [[0, 'aim'], [5, 'spin'], [17, 'calm']], dive: [[0, 'aim'], [7, 'spin'], [26, 'aim'], [32, 'wink']], adash: [[0, 'aim'], [3, 'cut'], [17, 'calm']],
+  cut: [[0, 'shut'], [12, 'cut'], [60, 'shut'], [70, 'wink']], drill: [[0, 'shut'], [12, 'spin'], [58, 'calm'], [72, 'wink']], clone: [[0, 'shut'], [20, 'cut'], [106, 'shut'], [120, 'wink']]
+};
+G_FACE.dart5 = [[0, 'aim'], [5, 'cut'], [14, 'strain'], [28, 'calm']];
+const G_IDLE = { calm: 'g_calm', blink: 'g_shut', win: 'g_happy', brace: 'g_guard' };
+function gFace(e) {
+  if (e.state !== 'atk') { const f = faceOf(e); return G_IDLE[f] || f; }
+  let f = 'calm'; for (const [a, n] of G_FACE[e.move]) if (e.t >= a) f = n; return 'g_' + f;
+}
+
+/* ───── 姿勢和位置 ───── */
+function gPose(e) {
+  const atk = e.state === 'atk', t = e.t, m = e.move; let p;
+  if (atk) {
+    const get = u => keyframes(GPOSE, G_ANIM[m], u), lag = G_LAG[m]; p = get(t);
+    if (lag) { const h = get(t - lag / 2), q = get(t - lag); for (const k of ['hr', 'hx', 'hy', 'hl', 'hw']) p[k] = h[k]; for (const k of ['lr', 'fl', 'fw']) p[k] = q[k]; }
+    p.turn = gTurn(m, t);
+    if (m === 'dive' && t >= 10 && t < 24) p.turn = e.age * .75;      // 俯衝多久就轉多久
+  } else {
+    p = { ...GPOSE, ...basePose(e) }; p.fa = p.lr * 1.1; p.lr *= .25; p.fl = p.ls; p.ls = 1;      // 平常的姿勢沿用香菜布丁，晃動改由蒜苗葉來做
+    if (e.state === 'guard') { const k = clamp(t / 4, 0, 1); p.bend = .2 * k; p.hr = .5 * k; p.hx = 4 * k; p.fa = 1.15 * k; p.fl = 1 + .5 * k; p.fw = 1 + .15 * k; }      // 低頭，用蒜苗葉擋在前面
+  }
+  const lying = ['air', 'down', 'dead', 'getup'].includes(e.state), q = Math.max(.6, 1 - (atk ? .1 : .26) * (e.squash || 0)), s = lying ? 0 : (e.sway || 0) * (atk ? .4 : 1);
+  p.qy *= q; p.qx *= q ** -.75 * GWIDE; p.bend += s * .45; p.hr += s * .9; p.fa += s * .8;
+  return p;
+}
+function bulbSpot(p, head) {                      // 蒜頭底部接在頭頂，跟著頭頂的方向走
+  const q = head[Math.round((HEAD_LOW - 34) / HEAD_LOW * HEAD)], c = Math.cos(p.br), n = Math.sin(p.br), tip = p.br + q.a, up = BULB.up * Math.min(1.15, p.qy);
+  const ax = q.x * c - (q.y + 44) * n, ay = q.x * n + (q.y + 44) * c - 44, l = { x: ax + Math.sin(tip) * up, y: ay - Math.cos(tip) * up, tip, back: head.back };
+  if (p.flat) l.tip = lerp(tip, PI / 2 * Math.cos(p.spin), p.flat);
+  return l;
+}
+const gSpot = e => { const p = gPose(e); return [p, bulbSpot(p, headSpine(p, spine(p)))]; };
+// 葉子比蒜頭慢兩格，甩的時候自然往後拖
+function leafAngle(e, l, p) { if (e.state !== 'atk' || !G_LAG[e.move]) return p.fa; const [, b] = gSpot({ ...e, t: Math.max(0, e.t - 1.6) }); return p.fa + clamp((b.tip - l.tip) * .55, -.9, .9); }
+function leafTip(e) { const [p, l] = gSpot(e), a = l.tip + p.lr, b = a + leafAngle(e, l, p), r = 200 * BULB.k * p.fl; return [l.x + p.bx + Math.sin(a) * BULB.neck * BULB.k + Math.sin(b) * r, l.y + p.by - Math.cos(a) * BULB.neck * BULB.k - Math.cos(b) * r]; }
+
+/* ───── 繪圖 ───── */
+// 水平張開轉動的葉子：a 轉到哪裡，r 多長；front 決定畫前半圈還是後半圈
+function drawFan(g, r, a, front) {
+  for (let i = 0; i < 4; i++) {
+    const q = a + i * PI / 2, s = Math.sin(q); if ((s >= 0) !== front) continue;
+    const x = Math.cos(q) * r, y = s * r * .3 - 7, w = 7.5, nx = -y / Math.hypot(x, y) * w, ny = x / Math.hypot(x, y) * w, b = new Path2D(); 
+    b.moveTo(0, -2); b.quadraticCurveTo(x * .5 + nx * 1.5, y * .5 + ny * 1.5 - 9, x, y); b.quadraticCurveTo(x * .5 - nx * 1.5, y * .5 - ny * 1.5 - 5, 0, 2); b.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = INK; g.stroke(b); g.fillStyle = i % 2 ? '#2a8a3a' : '#6cc534'; g.fill(b);
+  }
+}
+function drawBulb(g, p, l, fa) {
+  const k = BULB.k * p.ls * Math.min(1.12, Math.max(.9, p.qx / GWIDE)), up = BULB.neck * BULB.k * p.ls;
+  g.save(); g.translate(l.x, l.y); g.rotate(l.tip + p.lr);
+  if (p.fan > .15) { g.save(); g.translate(0, -up); drawFan(g, 62 * p.fan, p.turn, false); g.restore(); }
+  else { g.save(); g.translate(0, -up + 2); g.rotate(fa); g.scale(BULB.k * p.fw, BULB.k * p.fl); g.drawImage(IMG.sprout, -300, -290); g.restore(); }
+  g.drawImage(IMG.bulb, -320 * k, -230 * k, 640 * k, 460 * k);
+  if (p.fan > .15) { g.translate(0, -up); drawFan(g, 62 * p.fan, p.turn, true); }
+  g.restore();
+}
+function garlicBody(g, e, p, l) {
+  const fa = leafAngle(e, l, p), body = spine(p), head = headSpine(p, body), flip = p.turn && Math.cos(p.turn) < 0 ? -1 : 1;
+  g.save(); g.globalAlpha *= p.see; g.translate(p.bx, p.by);
+  if (l.back) drawBulb(g, p, l, fa);
+  g.save(); g.translate(0, -44); g.rotate(p.br); g.translate(0, 44);
+  const P = slime(p, body, head), path = smoothPath(P), face = faceLayer(p.turn || 0, gFace(e)), low = 797 + BODY_LOW - HEAD_LOW * 2;
+  g.save(); g.clip(path); drawPudding(g, P, path); drawShine(g, P);
+  g.beginPath(); for (const q of alongStrip([[330, 610], ...HEAD_RIM.slice(3)], head, low, HEAD_LOW * 2 / HEAD, 45)) g.lineTo(...q); g.closePath(); g.fillStyle = '#a34c25'; g.fill();
+  drawStrip(g, IMG.gglaze, head, HEAD_LOW, HEAD_LOW / HEAD, flip); drawBent(g, face, body, 1, 5, 21);
+  g.restore(); g.lineWidth = SLIME.ink; g.lineJoin = 'round'; g.strokeStyle = INK; g.stroke(path); g.restore();
+  if (!l.back) drawBulb(g, p, l, fa);
+  g.restore();
+}
+const gHidden = e => e.who === 'garlic' && e.state === 'atk' && e.move === 'clone' && e.t >= CLONE.from && e.t < CLONE.dash;      // 分身圍圈時本體不見，由 gScene 畫六個分身
+function drawGarlic(g, e, bare) {                 // bare 只畫角色，殘影和分身用
+  if (!bare && gHidden(e)) return;
+  const [p, l] = gSpot(e), atk = e.state === 'atk' && !bare;
+  g.save(); g.scale(e.face, 1);
+  if (atk) gBack(g, e, p);
+  if (atk && MOVES[e.move].trail) slashTrail(g, e);
+  if (p.see > .02) garlicBody(g, e, p, l);
+  if (atk) gFront(g, e, p);
+  g.restore();
+}
+// 葉子揮過的刀光：越後面越細，淡綠到白
+function slashTrail(g, e) {
+  const t = e.t, [from, to] = MOVES[e.move].act, pts = []; if (t < from - .5 || t > to + 3) return;
+  for (let u = t; u >= Math.max(from - 2, t - 5); u -= .25) pts.push(leafTip({ ...e, t: u }));
+  if (pts.length < 3) return;
+  for (let k = 0; k < 6; k++) for (let i = 1; i < pts.length - 1; i++) pts[i] = [0, 1].map(j => (pts[i - 1][j] + 2 * pts[i][j] + pts[i + 1][j]) / 4);
+  const edge = (s, w) => pts.map(([x, y], i) => { const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(x1 - x0, y1 - y0) || 1, u = i / (pts.length - 1), r = s * w * Math.sin(PI * Math.min(1, u * 3.2 + .12) / 2) * (1 - u); return [x - (y1 - y0) / d * r, y + (x1 - x0) / d * r]; });
+  g.save(); g.globalAlpha *= clamp((to + 4 - t) / 4, 0, 1);
+  for (const [w, a, b] of [[15, 'rgba(120,215,70,.75)', 'rgba(120,215,70,.05)'], [7, 'rgba(248,255,225,.95)', 'rgba(230,255,190,.1)']]) { const c = g.createLinearGradient(...pts[0], ...pts[pts.length - 1]); c.addColorStop(0, a); c.addColorStop(1, b); g.fillStyle = c; g.beginPath(); for (const q of [...edge(1, w), ...edge(-1, w).reverse()]) g.lineTo(...q); g.closePath(); g.fill(); }
+  g.restore();
+}
+// 陀螺的風圈，套在身體的長軸上
+function spinRings(g, p, back, grow = 1) {
+  if (!p.turn) return;
+  g.save(); g.translate(p.bx, p.by - 44); g.rotate(p.br); g.lineCap = 'round';
+  for (const [y, r, o] of [[-52, 46, 0], [-18, 64, 2.1], [18, 64, 4.2], [48, 44, 1]]) for (const [w, c] of [[8, 'rgba(130,215,80,.45)'], [3, '#f2ffd8']]) for (const n of [0, PI]) {
+    const a = p.turn * .9 + o, from = back ? PI : 0; g.beginPath(); let on = false;
+    for (let i = 0; i <= 14; i++) { const q = a + n + i * .15, u = ((q - from) % TURN + TURN) % TURN; if (u < PI) { const x = Math.cos(q) * r * grow, v = y + Math.sin(q) * r * grow * .26; on ? g.lineTo(x, v) : g.moveTo(x, v); on = true; } else on = false; }
+    g.lineWidth = w; g.strokeStyle = c; g.stroke();
+  }
+  g.restore();
+}
+// 單獨一瓣蒜，飛鏢和螺旋用
+const CLOVE_PATH = new Path2D('M20 -1C12 -9 4 -13 -6 -12C-16 -11 -20 -4 -19 2C-18 9 -10 12 -2 11C8 10 13 3 20 -1Z');
+function drawClove(g, x, y, a, s = 1, blur = 1) {
+  g.save(); g.translate(x, y);
+  if (blur) { g.strokeStyle = 'rgba(235,255,200,.8)'; g.lineCap = 'round'; g.lineWidth = 2.4; for (const n of [0, PI]) { g.beginPath(); g.arc(0, 0, 24 * s, a + n, a + n + 1.7); g.stroke(); } }
+  g.rotate(a); g.scale(s, s); g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = INK; g.stroke(CLOVE_PATH); g.fillStyle = '#fbefd6'; g.fill(CLOVE_PATH);
+  g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = '#d2a873'; g.beginPath(); g.moveTo(-12, 6); g.quadraticCurveTo(0, 8, 8, 2); g.stroke(); g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(-12, -3); g.quadraticCurveTo(-8, -8, -2, -8); g.stroke(); g.restore();
+}
+
+/* ───── 特效 ───── */
+const LIME = '190,240,130', gGreen = ['#d9f59a', '#8fd45a', '#fbefd6'];
+const gLines = (g, x0, x1, ys, a = .75) => { g.lineCap = 'round'; ys.forEach((y, i) => { const o = i * 37 % 30, q = g.createLinearGradient(x0 + o, 0, x1, 0); q.addColorStop(0, `rgba(${LIME},0)`); q.addColorStop(1, `rgba(${LIME},${a})`); g.strokeStyle = q; g.lineWidth = 3 + i % 3; g.beginPath(); g.moveTo(x0 + o, y); g.lineTo(x1, y); g.stroke(); }); };
+const gGlow = (g, x, y, r, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${LIME},${a})`); q.addColorStop(1, `rgba(${LIME},0)`); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+const gGhost = (h, x = h.x, a = .5, life = 12) => fx('ghost', { x, y: h.y, z: h.z, life, a, flat: 1, e: { ...h } });
+const gWord = (h, s, y, o = {}) => fx('word', { s, x: h.x, y, z: h.z, vy: .4, life: 46, color: '#d9f59a', ...o });
+// 蒜瓣沿著螺旋線往外甩，越往上圈子越大。back 畫角色後面那半圈
+function gSpiral(g, t, back) {
+  if (t < 16 || t > 62) return;
+  const n = 14, grow = clamp((t - 14) / 22, 0, 1), fade = clamp((62 - t) / 8, 0, 1); g.save(); g.globalAlpha *= fade; g.lineCap = 'round';
+  const at = u => { const a = u * TURN * 2.2 - t * .34, r = (46 + 118 * u) * (.5 + .5 * grow); return [Math.cos(a) * r, 26 - u * 190 * grow + Math.sin(a) * r * .28, Math.sin(a)]; };
+  for (const [w, c] of [[9, 'rgba(130,215,80,.35)'], [3, 'rgba(242,255,216,.85)']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); let on = false; for (let i = 0; i <= 80; i++) { const [x, y, z] = at(i / 80); if (z < 0 === back) { on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; } else on = false; } g.stroke(); }
+  for (let i = 0; i < n; i++) { const [x, y, z] = at((i + .5) / n); if (z < 0 === back) drawClove(g, x, y, t * .5 + i, .8 + z * .12, 0); }
+  g.restore();
+}
+function gBack(g, e, p) {                         // 畫在角色後面
+  const t = e.t, m = e.move;
+  if (G_TURN[m]) spinRings(g, p, true, m === 'drill' ? 1.15 : 1);
+  if (m === 'slip' && t > 5 && t < 21) gLines(g, -150, -36, [-52, -36, -20, -7], .85);
+  if (m === 'adash' && t > 2 && t < 16) gLines(g, -170, -50, [-78, -60, -42, -24], .9);
+  if (m === 'dive' && t >= 10 && t < 24) { g.save(); g.translate(0, -44); g.rotate(Math.atan2(DIVE.vy, DIVE.vx)); gLines(g, -190, -60, [-30, -10, 12, 32], .85); g.restore(); }
+  if (m === 'rise' && t > 8 && t < 20 && e.y > 20) { g.save(); g.rotate(PI / 2); gLines(g, Math.min(90, e.y), 8, [-26, -8, 12, 30], .65); g.restore(); }
+  if (m === 's5' && t > 6 && t < 14) gLines(g, 20, 160, [-88, -74, -42, -28], .7);
+  if (MOVES[m].cost > 20 && t < 15) gGlow(g, 0, -46, 92, .55 * Math.min(1, t / 8));
+  if (m === 'drill') gSpiral(g, t, true);
+}
+function gFront(g, e, p) {
+  const t = e.t, m = e.move;
+  if (G_TURN[m]) spinRings(g, p, false, m === 'drill' ? 1.15 : 1);
+  if (m === 'drill') gSpiral(g, t, false);
+  if (m === 'blink' && t > 9 && t < 15) gGlow(g, 0, -50, 74, .5);
+}
+const gStroke = (g, x0, y0, x1, y1, a, k = 1) => { g.lineCap = 'round'; for (const [w, c] of [[18 * k, `rgba(120,215,70,${.42 * a})`], [6 * k, `rgba(248,255,225,${.9 * a})`]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } };
+// 分身：同一格的姿勢都一樣，先畫好一張本尊、一張淡綠色的影子，再貼很多次，手機才不會變慢
+const CLONE_PIC = { size: 300, k: 1.7, c: [] };
+function clonePics(e) {
+  const { size, k, c } = CLONE_PIC;
+  return [0, 1].map(i => {
+    const n = c[i] ||= document.createElement('canvas'), q = n.getContext('2d'); n.width = n.height = size * k;
+    if (i) q.drawImage(c[0], 0, 0), gTint(q, n); else { q.setTransform(k, 0, 0, k, size * k / 2, size * k * .72); drawGarlic(q, { ...e, face: 1 }, 1); }
+    return n;
+  });
+}
+const gTint = (q, c) => { q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(200,245,150,.62)'; q.fillRect(0, 0, c.width, c.height); };
+function gScene(g, all, at) {                     // 跟角色位置分開的特效，照前後順序和敵人一起畫
+  const h = G.hero, t = h.t;
+  if (G.foeSlow > 0) all.push({ z: -1, paint: () => { g.fillStyle = `rgba(20,60,50,${.4 * Math.min(1, G.foeSlow / 10)})`; g.fillRect(-20, -20 - G.camY, VW + 40, VH + 40); } });
+  if (h.state !== 'atk') return;
+  if (h.move === 'cut' && t >= CUT.from && t < CUT.to + 12) {
+    const done = t >= CUT.to, [x, , now] = cutAt(t), old = done ? 1 - (t - CUT.to) / 12 : 1;
+    all.push({ z: h.z - .01, paint: () => at({ x: h.x0, z: h.z }, () => { g.scale(h.dir0, 1); for (let i = 0; i <= now; i++) { const a = i % 2 ? CUT.far : 0; gStroke(g, a, -44 - CUT.high[i], i === now && !done ? x : CUT.far - a, -44 - CUT.high[i], clamp(1 - (now - i) * .28, .12, 1) * old); } }) });
+  }
+  if (h.move === 'clone' && t >= CLONE.from && t < CLONE.out + 6) {
+    const c = h.center, lane = a => clamp(1 + a, -.15, 2.15), pics = clonePics(h), { size } = CLONE_PIC;
+    const put = (x, z, pic, a, d) => all.push({ z: z - (pic ? .02 : 0), paint: () => at({ x, z }, () => { g.globalAlpha *= a; g.scale(d, 1); g.drawImage(pics[pic], -size / 2, -size * .72, size, size); }) });
+    all.push({ z: -.5, paint: () => at({ x: c, z: 1 }, () => gGlow(g, 0, -40, 260, .35 * Math.min(1, (t - CLONE.from) / 12))) });
+    if (t < CLONE.dash) {
+      const r = ringR(t) * clamp((t - 22) / 8, .5, 1);
+      for (let i = 0; i < 6; i++) for (const q of [.26, .13, 0]) { const a = ringA(t) + i * PI / 3 - q * (t - CLONE.from) / 34; put(c + Math.cos(a) * r, lane(Math.sin(a) * r / 260), q ? 1 : 0, q ? .3 : 1, Math.sin(a) > 0 ? -1 : 1); }
+    } else {
+      const u = cloneRun(t), a = clamp((CLONE.out + 6 - t) / 6, 0, 1);
+      for (let i = 1; i < 6; i++) { const q = i * PI / 3; put(c + Math.cos(q) * 600 * u, lane(Math.sin(q) * 2.2 * u), 1, .85 * a, Math.cos(q) < 0 ? -1 : 1); }
+      all.push({ z: 2.5, paint: () => { for (let i = 0; i < 3; i++) { const q = i * PI / 3, x = Math.cos(q) * 330, [y0, y1] = [-1, 1].map(s => { const z = lane(s * Math.sin(q) * 1.15); return groundY(z) - 46 * laneScale(z); }); gStroke(g, c - G.cam - x, y0, c - G.cam + x, y1, a, 1.15); } } });
+    }
+  }
+}
+
+/* ───── 規則 ───── */
+function gNext(h, a) {                            // 目前狀態按下 a 會出什麼招
+  const air = h.y > 0, m = h.state === 'atk' ? h.move : null;
+  if (['clone', 'cut', 'drill'].includes(a)) return air ? null : a;
+  if (a === 'magic') return m === 'blink' ? null : 'blink';
+  if (air) return a === 'heavy' ? (m === 'dive' ? null : 'dive') : { a1: 'a2', a2: 'a3', a3: 'a4' }[m] || (h.airUsed || m && !['adash', 'blink', 'rise'].includes(m) ? null : 'a1');
+  if (h.running && !m) return 'slip';
+  if (a === 'light') return { s1: 's2', s2: 's3', s3: 's4', s4: 's5' }[m] || 's1';
+  if (m === 's1' || m === 's2') return 'rise';
+  if (['s3', 's4', 's5'].includes(m)) return 'whirl';
+  h.darts = m === 'dart' ? h.darts + 1 : 1;
+  return h.darts >= DART.max ? 'dart5' : 'dart';
+}
+function gStart(h, name) {
+  h.running = false; h.x0 = h.x; h.dir0 = h.face; h.pass = -1;
+  if (name === 'blink') h.inv = Math.max(h.inv, 18);
+  if (name === 'adash') { h.airDashed = true; h.dodgeReq = 0; h.inv = Math.max(h.inv, 14); fx('ring', { x: h.x - h.face * 30, y: h.y + 40, z: h.z, r: 46, life: 12, color: '#d9f59a' }); }
+  if (MOVES[name].cost > 20) { h.vx = 0; h.inv = Math.max(h.inv, MOVES[name].dur - 6); Input.rumble(400, .5); }
+  if (name === 'clone') { const [L, R] = bounds(); h.center = clamp(h.x + h.face * CLONE.ahead, L + 60, R - 60); G.dark = 100; }
+}
+// 空中衝刺：閃躲鍵在空中的用法，每次離地一次，不用能量
+function gAirDash(h, dir) {
+  const m = h.state === 'atk' ? MOVES[h.move] : null;
+  if (h.airDashed || h.move === 'dive' && m || m?.cost > 20 || m && !m.quick && h.t <= m.act[1]) return;
+  if (h.state === 'free' || h.state === 'guard' || m) startMove(h, 'adash', dir);
+}
+const gFoes = (h, reach, lanes = .55) => G.foes.filter(f => f.hp > 0 && !(f.state === 'enter' && f.t < 0) && Math.abs(f.z - h.z) < lanes && Math.abs(f.x - h.x) < reach * laneScale(h.z) + f.w / 2);
+function gPass(h, x0, x1) { for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && (f.x - x0) * (f.x - x1) < 0) f.lost = 20; }      // 從身上穿過去之後，敵人要愣一下才會轉身
+function gAttack(h, m, dir) {                     // 出招中的每一步，在共用的判定之前。回傳 true 表示水平速度由這裡決定
+  const t = h.t, k = laneScale(h.z), [a, b] = m.act;
+  switch (h.move) {
+    case 'a1': case 'a2': case 'a3': case 'a4':
+      if (h.y > 0) h.vy = h.vy > 0 ? h.vy * .86 : GRAV - .35;      // 抵銷重力，連打時幾乎不會往下掉
+      h.vx = lerp(h.vx, dir * 3.5, .12); return true;
+    case 'rise':
+      if (t === a + 2 && h.y <= 0) { h.y = 1; h.vy = 14; h.jumps = 1; h.airUsed = h.airDashed = false; fx('ring', { x: h.x, y: 2, z: h.z, r: 40, life: 14, flat: 1, color: '#d9f59a' }); }
+      if (h.y > 0) { h.vx = lerp(h.vx, h.dir0 * 1.5, .3); return true; }
+      return false;
+    case 'whirl':
+      if (t >= a && t <= b) { h.vx = h.face * 3.4 * k; if (t % 5 === 0) fx('puff', { x: h.x + rand(-40, 40), y: 5, z: h.z, r: 13, life: 15 }); }
+      if (t > a && t <= b) for (const f of G.foes) if (h.hits.has(f.id) && f.state === 'hurt') f.vx = h.vx;      // 捲著敵人一起往前
+      if (t === b) for (const f of gFoes(h, 116)) if (f.y < 130) strike(f, m.end, Math.sign(f.x - h.x) || h.face, h.x);
+      return t >= a && t <= b;
+    case 'dart': case 'dart5':
+      if (t === a) G.shots.push({ kind: 'clove', x: h.x + h.face * DART.from * k, y: DART.y, z: h.lane, w: 34, h: 30, vx: h.face * DART.v, dmg: m.dmg, life: Math.round(DART.far * k / DART.v), age: 0, hits: new Set() });
+      return false;
+    case 'slip':
+      h.vx = h.dir0 * SLIP.far * k * (slipRun(t) - slipRun(t - 1));
+      if (t > 5 && t < 20 && t % 3 === 0) { gGhost(h, h.x, .4, 9); fx('puff', { x: h.x - h.dir0 * 40, y: 5, z: h.z, r: 13, life: 15 }); }
+      if (t === SLIP.to) { gPass(h, h.x0, h.x); if (G.foes.some(f => h.hits.has(f.id) && (f.x - h.x) * h.dir0 < 0)) h.face = -h.dir0; }      // 有打中才轉身
+      return true;
+    case 'blink':
+      h.vx = 0; if (h.y > 0 && t < 14) h.vy = GRAV;      // 空中瞬移時高度不變
+      if (t === BLINK.at) {
+        const [L, R] = bounds(), x = clamp(h.x + h.face * BLINK.far * k, L, R);
+        for (let i = 0; i < 4; i++) fx('ghost', { x: lerp(h.x, x, i / 4), y: h.y, z: h.z, life: 12 + i * 3, a: .4 + i * .1, flat: 1, e: { ...h, t: 3 } });
+        gPass(h, h.x, x); h.x = x; burst(x, h.y + 50, h.z, 7, gGreen, 5);
+      }
+      return true;
+    case 'dive':
+      if (t < a) { h.vx = h.face * 1.5; h.vy = GRAV + 1; return true; }
+      if (t < 24) {
+        h.vx = h.face * DIVE.vx; h.vy = -DIVE.vy; if (t > 21) h.t = 21;
+        if (h.landed) h.jumps = Math.min(h.jumps, 1), h.airUsed = false;
+        if (h.age % 3 === 0) gGhost(h, h.x, .45, 9);
+        if (h.y <= DIVE.vy + 1) { h.y = 0; h.vy = 0; h.t = 24; h.jumps = 0; h.airUsed = h.airDashed = false; Sound.play('land'); shake(4); for (const d of [-1, 1]) fx('puff', { x: h.x + d * 26, y: 5, z: h.z, r: 17, life: 18, vx: d * 2 }); }
+      } else h.vx *= .82;
+      return true;
+    case 'adash':
+      if (t <= b) { h.vx = h.face * (t < a ? 4 : lerp(16, 9, (t - a) / (b - a))) * k; if (h.y > 0) h.vy = GRAV; if (t % 3 === 0) gGhost(h, h.x, .45, 10); return true; }
+      h.vx *= .92; return true;
+    case 'cut': {
+      h.vx = 0; if (t < CUT.from) return true;
+      if (t < CUT.to) {
+        const [x, d, n] = cutAt(t), was = h.x, now = h.x0 + h.dir0 * x * k;
+        if (t === CUT.from) { gWord(h, '蒜影連斬！', 185, { x: h.x0 + h.dir0 * CUT.far * k / 2 }); shake(5); }
+        if (n !== h.pass) { h.pass = n; Sound.play('swing'); }
+        h.x = now; h.y = CUT.high[n]; h.vy = GRAV; h.face = h.dir0 * d; if (t % 2) gGhost(h, h.x, .5, 7);
+        for (const f of G.foes) if (f.hp > 0 && Math.abs(f.z - h.z) < .55 && f.y < 150 && f.x > Math.min(was, now) - 36 * k - f.w / 2 && f.x < Math.max(was, now) + 36 * k + f.w / 2) {
+          if (h.hits.get(f.id) !== n && (n === 4 || strike(f, m, h.face, h.x, true))) h.hits.set(f.id, n);      // 第五趟只做記號，停下來之後才一起爆開
+          if (f.state === 'hurt') { f.stun = f.t + 34; f.vx = 0; }
+        }
+      }
+      if (t === CUT.to) { h.x = h.x0 + h.dir0 * CUT.far * k; h.y = 0; h.vy = 0; h.jumps = 0; h.face = -h.dir0; gPass(h, h.x0, h.x); fx('puff', { x: h.x, y: 5, z: h.z, r: 18, life: 18 }); }
+      if (t === CUT.end) { let any = false; for (const f of G.foes) if (h.hits.get(f.id) !== undefined && f.hp > 0 && strike(f, m.end, Math.sign(f.x - h.x) || h.face, h.x, true)) { any = true; fx('star', { x: f.x, y: f.y + 50, z: f.z, r: 66, life: 15, color: '#d9f59a', rot: 0 }); } if (any) shake(10); }
+      return true;
+    }
+    case 'drill': {
+      const { high, up, top, down, r, hits } = DRILL;
+      h.vx = lerp(h.vx, dir * 2.4, .1);
+      h.y = t < up || t >= down ? 0 : t < top ? Math.max(1, high * easeOut((t - up) / (top - up))) : high * (1 - ((t - top) / (down - top)) ** 2); h.vy = h.y > 0 ? GRAV : 0;
+      if (t === up) { Sound.play('wind'); gWord(h, '蒜瓣螺旋！', 90, { x: h.x - h.face * 170 }); fx('ring', { x: h.x, y: 2, z: h.z, r: 130, life: 20, flat: 1, color: '#d9f59a' }); }
+      if (t === down) { h.jumps = 0; h.squash = .7; Sound.play('land'); fx('puff', { x: h.x, y: 5, z: h.z, r: 16, life: 16 }); }
+      const n = (t - a) / m.rehit, end = t === b, near = o => Math.abs(o.z - h.z) < .55 && Math.abs(o.x - h.x) < r * k + o.w / 2 && o.y < h.y + 230;
+      if (t >= a && t <= b) for (const s of G.shots) if (s.foe && near(s)) { s.life = 0; burst(s.x, s.y + 16, s.z, 8, gGreen, 5); }
+      if (end || n >= 0 && n < hits && Number.isInteger(n)) { for (const f of G.foes) if (f.hp > 0 && near(f)) strike(f, end ? m.end : m, (Math.sign(f.x - h.x) || h.face) * (end ? 1 : -1), h.x, true); if (end) { shake(9); Sound.play('swingBig'); } }
+      return true;
+    }
+    case 'clone': {
+      const { r, from, dash, hit, out, tick, hits } = CLONE, near = o => Math.abs(o.x - h.center) < r + (o.w || 0) / 2; h.vx = 0;
+      if (t === from) { Sound.play('blink'); Sound.play('wind'); fx('puff', { x: h.x, y: 40, z: h.z, r: 40, life: 20 }); gWord(h, '千蒜萬影！', 250, { x: h.center, z: 1, vy: .15, life: 60, size: 54 }); }
+      if (t < hit) for (const f of G.foes) if (busy(f)) { setState(f, 'recover'); f.atk = null; }
+      if (t >= from) for (const s of G.shots) if (s.foe && near(s)) s.life = 0;
+      const n = (t - from - 4) / tick, end = t === hit;
+      if (end || n >= 0 && n < hits && Number.isInteger(n)) for (const f of G.foes) if (f.hp > 0 && near(f)) {
+        if (f.state === 'getup') setState(f, 'hurt');
+        strike(f, end ? m.end : m, end ? Math.sign(f.x - h.center) || h.dir0 : Math.sign(h.center - f.x) || 1, f.x, true);
+        if (f.state === 'hurt') { f.stun = f.t + 30; f.vx = clamp((h.center - f.x) * .02, -2, 2); }
+      }
+      if (t >= dash && t <= out) h.x = h.center + h.dir0 * 600 * cloneRun(t);
+      if (t === dash) Sound.play('swingBig');
+      if (end) { G.flash = 7; shake(20); Sound.play('slam'); Sound.play('ult'); Input.rumble(500, 1); burst(h.center, 60, 1, 24, gGreen, 13); fx('star', { x: h.center, y: 60, z: 1, r: 130, life: 18, color: '#d9f59a', rot: 0 }); for (let l = 0; l < 3; l++) fx('ring', { x: h.center, y: 2, z: l, r, life: 24, flat: 1, color: '#d9f59a' }); }
+      if (t === out) { h.face = -h.dir0; fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 20 }); }
+      return true;
+    }
+  }
+  return false;
+}
+// 蒜瓣飛鏢：平直往前飛，打中一個敵人或飛到最遠就消失
+function stepClove(s) {
+  s.age++; s.life--; s.x += s.vx;
+  for (const f of G.foes) if (s.life > 0 && Math.abs(f.z - s.z) < .55 && Math.abs(f.x - s.x) < (f.w + s.w) / 2 && f.y < s.y + s.h && f.y + f.h > s.y && strike(f, { dmg: s.dmg, kb: 1.6, stop: 1 }, Math.sign(s.vx), s.x - s.vx * 3)) s.life = 0;
+  if (s.life <= 0) burst(s.x, s.y + 12, s.z, 5, gGreen, 4);
+}
+/* 專屬機制 */
+const gLevel = h => { if (G.combo < (h.comboBase || 0)) h.comboBase = 0; return Math.min(HASTE.max, Math.floor((G.combo - (h.comboBase || 0)) / HASTE.every)); };      // 越打越快的等級
+function gHaste(h) {                              // 這一格要不要多走一步
+  if (MOVES[h.move].cost > 20) return false;
+  h.haste = (h.haste || 0) + gLevel(h) * HASTE.step; if (h.haste < 1) return false; h.haste--; return true;
+}
+function gBehind(h, f, fromX) {                   // 背擊的倍率。搓招不算
+  if (h.state === 'atk' && MOVES[h.move].cost || !(f.face * (f.x - fromX) > 0)) return 1;
+  if (!(G.time - f.backT < 40)) fx('word', { s: '背擊！', x: f.x, y: f.y + f.h + 34, z: f.z, vy: .6, life: 26, color: '#ffd23e', size: 25 });
+  f.backT = G.time; return BACKSTAB;
+}
+function gDodged(h) {                             // 剛閃開就被打到：完美閃躲
+  if (h.t > DODGED.window || !(h.state === 'dodge' || h.state === 'atk' && ['adash', 'blink'].includes(h.move)) || G.time - h.dodgedAt < 45) return false;
+  h.dodgedAt = G.time; G.foeSlow = DODGED.slow; h.mp = Math.min(100, h.mp + DODGED.mp); h.inv = Math.max(h.inv, DODGED.slow);
+  Sound.play('parry'); Input.rumble(90, .5); gWord(h, '完美閃躲！', h.y + 135, { color: '#a8f0ff' }); return true;
+}
