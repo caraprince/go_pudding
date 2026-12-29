@@ -9,6 +9,7 @@ const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
+   recoil 空中射出香菜葉時往反方向彈 [水平, 垂直, 同一次跳躍裡每多射一次剩幾成]
    sweep 分段的攻擊 [開始, 結束, box, 和整招不同的數值]，給轉圈的招式用，會把敵人往外打；trail 沿著香菜畫出軌跡 */
 const MOVES = {
   l1: { dur: 24, act: [6, 10], box: [0, 125, 0, 135], dmg: 6, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
@@ -21,10 +22,9 @@ const MOVES = {
   al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
   al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
   al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
-  ah: { dur: 999, act: [9, 999], box: [-90, 90, -80, 95], dmg: 15, launch: [3, -15], power: 2, air: 1, stop: 11, next: 999, snd: 'swingBig' },
+  aleaf: { dur: 26, act: [6, 7], box: null, dmg: 8, air: 1, next: 16, snd: 'leaf', recoil: [6.5, 11, .62] },
   slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
   pogo: { dur: 999, act: [3, 999], box: [-34, 40, -56, 24], dmg: 6, kb: .6, air: 1, stop: 4, next: 999, snd: 'swing' },
-  roll: { dur: 42, act: [6, 34], box: [-50, 62, 0, 100], dmg: 6, launch: [7, 6], power: 2, rehit: 9, stop: 4, next: 38, dash: 8.6, snd: 'swingBig' },
   twister: { dur: 66, act: [14, 50], box: null, dmg: 5, kb: 2.4, power: 1, rehit: 8, stop: 2, next: 58, cost: 50, snd: 'leaf', end: { dmg: 12, launch: [9, 9], power: 2, stop: 8 } },
   copter: { dur: 46, act: [3, 44], box: [-84, 84, -20, 125], dmg: 5, launch: [.6, 6], power: 1, air: 1, rehit: 7, stop: 2, next: 46, cost: 20, snd: 'leaf' },
   tornado: { dur: 116, act: [999, 999], box: null, dmg: 0, next: 116, cost: 50, snd: 'ult' },
@@ -258,10 +258,10 @@ function nextMove(h, a) {                         // 目前狀態按下 a 會出
   if (a === 'tornado' || a === 'twister' || a === 'storm') return air ? null : a;
   if (a === 'magic') return air ? 'copter' : null;
   if (air) {
-    if (a === 'heavy') return 'ah';
-    return { al1: 'al2', al2: 'al3' }[m] || (m ? null : h.airUsed ? null : 'al1');
+    if (a === 'heavy') return 'aleaf';
+    return { al1: 'al2', al2: 'al3' }[m] || (m && m !== 'aleaf' ? null : h.airUsed ? null : 'al1');
   }
-  if (h.running && !m) return a === 'light' ? 'slide' : 'roll';
+  if (h.running && !m) return 'slide';
   if (a === 'light') return { l1: 'l2', l2: 'l3', l3: 'finish' }[m] || 'l1';
   return { l1: 'launch', l2: 'launch', l3: 'finish' }[m] || 'leaf';
 }
@@ -284,7 +284,6 @@ function jump(h, dir) {
 function stepJelly(h) {
   const push = clamp((h.vx - (h.wasVx || 0)) * h.face, -7, 7); h.wasVx = h.vx;
   h.squashV = ((h.squashV || 0) - h.squash * .15) * .86; h.squash += h.squashV;
-  h.slam = h.slam > .03 ? h.slam * .86 : 0;
   h.swayV = ((h.swayV || 0) - (h.sway || 0) * .11 - push * .02) * .87; h.sway = clamp((h.sway || 0) + h.swayV, -.6, .6);
 }
 
@@ -358,16 +357,16 @@ function stepHero(h) {
   h.x += h.vx;
   if (h.y > 0 || h.vy > 0) {
     const float = h.state === 'atk' && MOVES[h.move].air;
-    h.vy -= h.move === 'copter' && h.state === 'atk' ? .12 : float && h.vy < 0 && h.move !== 'ah' && h.move !== 'pogo' ? GRAV * .45 : GRAV;
+    h.vy -= h.move === 'copter' && h.state === 'atk' ? .12 : float && h.vy < 0 && h.move !== 'pogo' ? GRAV * .45 : GRAV;
     h.y += h.vy;
     if (h.y <= 0) {
-      const fell = h.vy; h.y = 0; h.vy = 0; h.jumps = 0; h.airUsed = false; h.squash = 1;
+      const fell = h.vy; h.y = 0; h.vy = 0; h.jumps = 0; h.airUsed = false; h.airShots = 0; h.squash = 1;
       if (h.state === 'air') {
         if (h.t > 6 && fell < -7 && !h.bounced) { h.vy = 5; h.y = 1; h.bounced = true; } else { setState(h, 'down'); h.bounced = false; }
         Sound.play('hitBig'); shake(5);
       } else {
         Sound.play('land'); fx('puff', { x: h.x, y: 4, z: h.z, r: 14, life: 14 });
-        if (h.state === 'atk') { if (h.move === 'ah') { h.slam = 1; h.squash = .9; for (const f of G.foes) if (!h.hits.has(f.id) && Math.abs(f.z - h.z) < .55 && overlap(h, MOVES.ah.box, f)) strike(f, MOVES.ah, Math.sign(f.x - h.x) || h.face, h.x); shake(7); fx('ring', { x: h.x, y: 2, z: h.z, r: 90, life: 18, flat: 1, color: '#ffd98a' }); Sound.play('slam'); } setState(h, 'free'); h.vx *= .3; }
+        if (h.state === 'atk') { setState(h, 'free'); h.vx *= .3; }
       }
     }
   }
@@ -386,7 +385,7 @@ function stepPogo(h, dir) {
   let hit = null;
   if (h.vy < 3 && h.t >= 3) for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && h.y > f.y + f.h * .35 && overlap(h, MOVES.pogo.box, f) && strike(f, MOVES.pogo, Math.sign(f.x - h.x) || h.face, h.x)) hit = f;
   if (hit) {
-    h.vy = HERO.pogo; h.t = 0; h.pogoOn = hit; h.jumps = 1; h.airUsed = false; h.squash = .8;
+    h.vy = HERO.pogo; h.t = 0; h.pogoOn = hit; h.jumps = 1; h.airUsed = false; h.airShots = 0; h.squash = .8;
     Sound.play('boing'); fx('stab', { x: h.x, y: h.y - 58, z: h.z, life: 13 }); fx('ring', { x: h.x, y: h.y - 10, z: h.z, r: 40, life: 14, flat: 1, color: '#d8f5a0' });
   }
   const b = h.buf?.a;
@@ -404,7 +403,6 @@ function stepAttack(h, dir) {
   else if (h.y <= 0) h.vx = m.push && t >= m.act[0] - 2 && t <= m.act[0] + 3 ? h.face * m.push : h.vx * .7;
   else h.vx = lerp(h.vx, dir * 3, h.move === 'copter' ? .1 : .04);
 
-  if (h.move === 'ah' && t === m.act[0]) { Sound.play(m.snd); fx('ghost', { x: h.x, y: h.y, z: h.z, life: 10, flat: 1, e: { ...h } }); }
   if (m.trail && (m.sweep ? m.sweep.some(w => w[0] === t) : t === m.act[0])) Sound.play(m.snd);
   if (t === m.act[0] && m.arc) { Sound.play(m.snd); fx('arc', { follow: h, x: 0, y: 0, z: h.z, face: h.face, arc: m.arc, rev: m.rev, life: 11, big: m.stop > 7 }); }
   if (m.arc && (t === m.act[0] - 1 || t === m.act[0] + 1)) fx('ghost', { x: h.x, y: h.y, z: h.z, life: 8, flat: 1, e: { ...h } });      // 甩出去的殘影
@@ -413,7 +411,7 @@ function stepAttack(h, dir) {
   const part = m.sweep?.find(w => t >= w[0] && t <= w[1]), box = m.sweep ? part?.[2] : m.box, hit = part?.[3] ? { ...m, ...part[3] } : m;
   if (box && t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
-    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep || h.move === 'ah' ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
+    for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
       if (m.kick && !h.hits.size) fx('word', { s: '飛踢！', x: h.x + h.face * 20, y: 165, z: h.z, vy: .6, life: 34, color: '#ffd98a' });
       h.hits.set(f.id, t);
     }
@@ -444,13 +442,20 @@ function stepAttack(h, dir) {
     G.shots.push({ kind: 'leaf', x: h.x + h.face * 44, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: m.dmg, life: 110, age: 0, hits: new Set() });
     burst(h.x + h.face * 44, 60, h.z, 8, ['#6fcf4a', '#a5e67a'], 5, { leaf: 1 });
   }
+  if (h.move === 'aleaf' && t === m.act[0]) {     // 空中魔攻：往斜前下方射，自己往斜後上方彈。連射時越彈越低，才不會一直飛
+    const [bx, by, less] = m.recoil, k = less ** (h.airShots || 0);
+    h.airShots = (h.airShots || 0) + 1; h.vx = -h.face * bx; h.vy = lerp(Math.min(0, h.vy), by, k);
+    G.shots.push({ kind: 'leaf', x: h.x + h.face * 40, y: h.y - 4, z: h.z, w: 56, h: 50, vx: h.face * 9.5, vy: -9.5, dmg: m.dmg, life: 110, age: 0, hits: new Set() });
+    Sound.play('boing'); shake(3); Input.rumble(70, .4);
+    burst(h.x + h.face * 40, h.y + 20, h.z, 9, ['#6fcf4a', '#a5e67a'], 6, { leaf: 1 }); fx('stab', { x: h.x + h.face * 34, y: h.y + 26, z: h.z, life: 11, rot: -h.face * Math.PI / 4 });
+  }
   // 接下一招
   const b = h.buf?.a;
   if (b && h.state === 'atk' && h.move !== 'tornado' && h.move !== 'storm') {
     if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch'; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
     else if (t >= m.next || (MOVES[b]?.cost && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
   }
-  if (h.state === 'atk' && t >= m.dur) { if (h.y > 0) h.airUsed = true; setState(h, 'free'); h.running = false; }
+  if (h.state === 'atk' && t >= m.dur) { if (h.y > 0 && h.move !== 'aleaf') h.airUsed = true; setState(h, 'free'); h.running = false; }
 }
 
 const jetReach = h => Math.min((h.t - MOVES.twister.act[0] + 1) * 85, Math.max(0, (h.face > 0 ? G.cam + VW - h.x : h.x - G.cam) - 60));      // 龍捲砲噴到多遠，最遠到畫面邊緣
@@ -699,6 +704,7 @@ function stepLaunched(f, L, R) {
 /* ───── 飛行道具、補給 ───── */
 function stepShot(s) {
   s.age++; s.life--; s.x += s.vx;
+  if (s.vy) { s.y += s.vy; if (s.y <= 0) { s.y = 0; s.life = 0; burst(s.x, 8, s.z, 10, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 6, { leaf: 1 }); fx('ring', { x: s.x, y: 2, z: s.z, r: 44, life: 14, flat: 1, color: '#c9f59a' }); } }      // 斜射的香菜葉碰到地面就散開
   if (s.kind === 'leaf' && s.age % 3 === 0) burst(s.x, s.y + 20, s.z, 1, ['#6fcf4a', '#a5e67a'], 2, { leaf: 1 });
   if (s.kind === 'fire' && s.age % 2 === 0) fx('dot', { x: s.x, y: s.y + 16 + rand(-6, 6), z: s.z, r: rand(4, 9), color: pick(['#ffb13b', '#ff6a2a', '#ffe08a']), life: 14, vx: -s.vx * .1, vy: .6 });
   if (s.x < G.cam - 80 || s.x > G.cam + VW + 80) { s.life = 0; return; }
