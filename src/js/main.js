@@ -30,6 +30,18 @@ function step() {                                             // 1/60 秒
   Input.clear();
 }
 
+// iOS 只把手把訊號交給有焦點的網頁，而且焦點只能靠手指點回來（剛打開、轉向後都可能沒有）。
+// 點完還要 2、3 秒才接得上。網頁不會知道有沒有手把，所以 6 秒沒接上就當作用觸控玩，提示自己消失。
+let padWaitEnd = 0;
+function drawPadHint() {
+  if (!Device.ios) return;
+  const now = performance.now(), focus = document.hasFocus();
+  if (!focus) padWaitEnd = now + 6000;
+  if (focus && (Input.padId !== null || now > padWaitEnd)) { padWaitEnd = 0; return; }
+  ctx.fillStyle = 'rgba(18,8,28,.88)'; rr(ctx, W / 2 - 190, 8, 380, 42, 21); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffcf5a'; ctx.stroke();
+  text(ctx, focus ? '手把連線中…' : '用手把玩：先點一下畫面', W / 2, 30, 22, '#ffcf5a', { line: 4 });
+}
+
 function render() {
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   if (G.mode === 'title') {
@@ -38,11 +50,7 @@ function render() {
     ctx.scale(2.5, 2.5); drawHero(ctx, G.hero); ctx.restore();
   } else { drawWorld(ctx); drawHud(ctx); if (!Menu.top) drawTouch(ctx); }
   Menu.draw(ctx);
-  // iOS 只把手把訊號交給有焦點的網頁，而且焦點只能靠手指點回來（剛打開、轉向後都可能沒有）
-  if (Device.ios && !document.hasFocus()) {
-    ctx.fillStyle = 'rgba(18,8,28,.88)'; rr(ctx, W / 2 - 190, 8, 380, 42, 21); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#ffcf5a'; ctx.stroke();
-    text(ctx, '用手把玩：先點一下畫面', W / 2, 30, 22, '#ffcf5a', { line: 4 });
-  }
+  drawPadHint();
 }
 
 let last = 0, acc = 0;
