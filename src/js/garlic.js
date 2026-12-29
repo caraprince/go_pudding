@@ -25,7 +25,7 @@ Object.assign(MOVES, {
   a4: { dur: 24, act: [4, 15], box: [-98, 98, -45, 120], both: 1, dmg: 7, launch: [8, 5], power: 2, air: 1, stop: 6, next: 20, quick: 1, snd: 'swingBig' },
   dive: { dur: 38, act: [8, 24], box: [-34, 56, -30, 84], dmg: 10, launch: [3, 8], power: 2, stop: 5, next: 32, snd: 'swingBig' },
   adash: { dur: 22, act: [3, 15], box: null, dmg: 0, next: 9, snd: 'slide' },
-  cut: { dur: 78, act: [14, 58], box: null, dmg: 8, kb: 0, power: 1, stop: 2, next: 70, cost: 50, snd: 'ult', end: { dmg: 8, launch: [6, 9], power: 3, stop: 12 } },
+  cut: { dur: 62, act: [14, 28], box: null, dmg: 40, launch: [3, 10], power: 3, stop: 12, next: 54, cost: 50, snd: 'ult' },
   drill: { dur: 80, act: [14, 56], box: null, dmg: 6, kb: .3, power: 1, rehit: 8, stop: 2, next: 74, cost: 50, snd: 'ult', end: { dmg: 15, launch: [9, 10], power: 3, stop: 9 } },
   clone: { dur: 132, act: [22, 104], box: null, dmg: 5, power: 1, next: 124, cost: 100, snd: 'ult', end: { dmg: 60, launch: [11, 12], power: 3, stop: 14 } }
 });
@@ -35,8 +35,7 @@ const dodgeFar = v => { let x = 0; for (let t = 0; t < 40; t++) x += v *= t > HE
 const BLINK = { far: 2 * dodgeFar(SWIFT.dodge), at: 9 };                // 蒜影步移動多遠（閃躲的兩倍，會跟著閃躲一起變）、第幾格換位置
 const SLIP = { far: 235, from: 4, to: 21 }, slipRun = t => easeOut(clamp((t - SLIP.from) / (SLIP.to - SLIP.from), 0, 1));
 const DIVE = { vx: 13.5, vy: 14.5 };                                    // 俯衝往前、往下的速度
-const CUT = { far: 330, from: 14, to: 58, end: 66, high: [14, 44, 4, 56, 24] };      // 連斬來回的距離、第幾格開始和結束、最後一下、五趟各自的高度
-const cutAt = t => { const { far, from, to } = CUT, u = clamp((t - from) / (to - from), 0, .9999) * 5, n = Math.floor(u), k = u - n; return [n % 2 ? far * (1 - k) : far * k, n % 2 ? -1 : 1, n]; };
+const CUT = { from: 14, hit: 28, out: 42 };                             // 蒜影一閃：第幾格瞬移到畫面邊緣並揮出橫刀、敵人第幾格才一起被斬開、第幾格轉身
 const DRILL = { r: 168, high: 128, up: 13, top: 50, down: 74, hits: 5 };      // 螺旋的半徑、升多高、升空、到頂、落地是第幾格
 const CLONE = { ahead: 300, r: 330, from: 24, dash: 90, hit: 97, out: 104, tick: 5, hits: 12 };      // 分身圍住前方多遠、範圍半徑、幾格開始繞、開始往中心衝、最後一擊、現身
 const ringR = t => lerp(270, 88, smooth((t - 26) / 62)), ringA = t => TURN * 2.6 * clamp((t - 22) / 66, 0, 1) ** 1.7, cloneRun = t => 1.05 * clamp((t - 94) / 20, -.35, .5);
@@ -63,7 +62,7 @@ const G_ANIM = {
   a4: [[0, { br: -.1, hr: -.5 }], [4, { qy: .84, qx: 1.1, hr: -.1, fl: .9 }], [6, { qy: 1.12, qx: .93, fan: 1 }], [14, { qy: 1.14, qx: .92, fan: 1.25 }], [18, { fan: .2 }], [24, {}]],
   dive: [[0, {}], [5, { br: -.35, qy: .84, qx: 1.1, hr: -.3 }], [8, { br: 1.5, qy: 1.05, qx: .96 }], [10, { br: 2.2, qy: 1.2, qx: .88, fa: -2.35, fl: 2.1, fw: .62 }], [23, { br: 2.2, qy: 1.24, qx: .86, fa: -2.35, fl: 2.1, fw: .62 }], [27, { br: 5.4, qy: .8, qx: 1.14 }], [31, { br: TURN, qy: .82, qx: 1.14 }], [38, { br: TURN }]],
   adash: [[0, { qy: .8, qx: 1.14 }], [3, { br: 1.3, qy: 1.12, qx: .9, fa: -2.35, fl: 2.1, fw: .62 }], [6, { br: 1.42, qy: 1.3, qx: .8, fa: -2.35, fl: 2.1, fw: .62 }], [13, { br: 1.42, qy: 1.26, qx: .82, fa: -2.35, fl: 2.1, fw: .62 }], [17, { br: .2, qy: .92, qx: 1.08, hr: -.3 }], [22, {}]],
-  cut: [[0, {}], [8, { qy: .66, qx: 1.24, hr: -.2, bend: -.1 }], [13, { qy: .7, qx: 1.2, br: .15, hr: .2 }], [15, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [57, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [61, { bend: .3, hr: 1.1, hl: 1.2, qy: .74, qx: 1.2, fa: -.6, fl: 1.2 }], [69, { bend: .1, hr: .3 }], [78, {}]],
+  cut: [[0, {}], [8, { qy: .66, qx: 1.24, hr: -.2, bend: -.1 }], [13, { qy: .7, qx: 1.2, br: .15, hr: .2 }], [15, { bend: .4, hr: 1.5, hl: 1.55, hx: 12, hw: .9, qy: .7, qx: 1.26, fa: -.5, fl: 2, fw: .55 }], [24, { bend: .32, hr: 1.15, hl: 1.25, hx: 9, qy: .72, qx: 1.22, fa: -.6, fl: 1.4, fw: .7 }], [40, { bend: .3, hr: 1.1, hl: 1.2, hx: 8, qy: .74, qx: 1.2, fa: -.6, fl: 1.2 }], [50, { bend: -.05, hr: -.15, qy: 1.05, qx: .96 }], [62, {}]],
   drill: [[0, {}], [10, { qy: .62, qx: 1.28 }], [14, { qy: 1.24, qx: .84, fan: .8 }], [20, { qy: 1.22, qx: .86, fan: 1.25 }], [52, { qy: 1.2, qx: .87, fan: 1.35 }], [58, { qy: .9, qx: 1.1, fan: .3 }], [68, { qy: 1.08, qx: .94 }], [74, { qy: .8, qx: 1.14 }], [80, {}]],
   clone: [[0, {}], [14, { qy: .7, qx: 1.2 }], [20, { qy: 1.16, qx: .88 }], [26, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [88, { bend: .3, hr: .8, hl: 1.2, hx: 8, qy: .92, qx: 1.05, fa: -1.2, fl: 1.3, fw: .7 }], [93, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [104, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 }], [110, { bend: .3, hr: 1, qy: .76, qx: 1.18 }], [122, { hr: -.1 }], [132, {}]]
 };
@@ -88,7 +87,7 @@ const G_FACE = {
   s1: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s2: [[0, 'aim'], [4, 'cut'], [13, 'calm']], s3: [[0, 'cut'], [13, 'calm']], s4: [[0, 'aim'], [5, 'wild'], [14, 'calm']], s5: [[0, 'aim'], [6, 'wild'], [18, 'wink']],
   rise: [[0, 'aim'], [6, 'up'], [26, 'calm']], whirl: [[0, 'aim'], [8, 'spin'], [36, 'wink']], dart: [[0, 'aim'], [5, 'cut'], [11, 'calm']], slip: [[0, 'aim'], [21, 'wink']], blink: [[0, 'aim'], [4, 'shut'], [12, 'calm'], [16, 'wink']],
   a1: [[0, 'cut']], a2: [[0, 'cut']], a3: [[0, 'cut']], a4: [[0, 'aim'], [5, 'spin'], [17, 'calm']], dive: [[0, 'aim'], [7, 'spin'], [26, 'aim'], [32, 'wink']], adash: [[0, 'aim'], [3, 'cut'], [17, 'calm']],
-  cut: [[0, 'shut'], [12, 'cut'], [60, 'shut'], [70, 'wink']], drill: [[0, 'shut'], [12, 'spin'], [58, 'calm'], [72, 'wink']], clone: [[0, 'shut'], [20, 'cut'], [106, 'shut'], [120, 'wink']]
+  cut: [[0, 'shut'], [12, 'cut'], [19, 'shut'], [44, 'wink']], drill: [[0, 'shut'], [12, 'spin'], [58, 'calm'], [72, 'wink']], clone: [[0, 'shut'], [20, 'cut'], [106, 'shut'], [120, 'wink']]
 };
 G_FACE.dart5 = [[0, 'aim'], [5, 'cut'], [14, 'strain'], [28, 'calm']];
 const G_IDLE = { calm: 'g_calm', blink: 'g_shut', win: 'g_happy', brace: 'g_guard' };
@@ -242,14 +241,18 @@ function clonePics(e) {
   });
 }
 const gTint = (q, c) => { q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(200,245,150,.62)'; q.fillRect(0, 0, c.width, c.height); };
+// 蒜影一閃的刀光：從起點這一側掃到另一側，橫貫整個畫面，兩端尖、中間厚。斬開的那一刻再亮一次，然後變細消失
+function gBlade(g, h, t) {
+  const k = laneScale(h.z), y = groundY(h.z) - 48 * k, u = t - CUT.from, sweep = clamp((u + 1) / 4, 0, 1), after = t - CUT.hit;
+  const thick = (after < 0 ? lerp(1, .34, smooth(u / 9)) : 1.25 * (1 - after / (CUT.out + 8 - CUT.hit)) ** 1.6) * 15 * k, a = h.dir0 > 0 ? -30 : VW + 30, b = lerp(a, VW - a, sweep);
+  const blade = (w, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(a, y); g.quadraticCurveTo((a + b) / 2, y - w * 2, b, y); g.quadraticCurveTo((a + b) / 2, y + w * 2, a, y); g.fill(); };
+  g.save(); blade(thick * 2.4, 'rgba(120,215,70,.22)'); blade(thick * 1.4, 'rgba(150,230,90,.6)'); blade(thick * .7, '#fbfff0'); g.restore();
+}
 function gScene(g, all, at) {                     // 跟角色位置分開的特效，照前後順序和敵人一起畫
   const h = G.hero, t = h.t;
   if (G.foeSlow > 0) all.push({ z: -1, paint: () => { g.fillStyle = `rgba(20,60,50,${.4 * Math.min(1, G.foeSlow / 10)})`; g.fillRect(-20, -20 - G.camY, VW + 40, VH + 40); } });
   if (h.state !== 'atk') return;
-  if (h.move === 'cut' && t >= CUT.from && t < CUT.to + 12) {
-    const done = t >= CUT.to, [x, , now] = cutAt(t), old = done ? 1 - (t - CUT.to) / 12 : 1;
-    all.push({ z: h.z - .01, paint: () => at({ x: h.x0, z: h.z }, () => { g.scale(h.dir0, 1); for (let i = 0; i <= now; i++) { const a = i % 2 ? CUT.far : 0; gStroke(g, a, -44 - CUT.high[i], i === now && !done ? x : CUT.far - a, -44 - CUT.high[i], clamp(1 - (now - i) * .28, .12, 1) * old); } }) });
-  }
+  if (h.move === 'cut' && t >= CUT.from && t < CUT.out + 8) all.push({ z: h.z + .02, paint: () => gBlade(g, h, t) });
   if (h.move === 'clone' && t >= CLONE.from && t < CLONE.out + 6) {
     const c = h.center, lane = a => clamp(1 + a, -.15, 2.15), pics = clonePics(h), { size } = CLONE_PIC;
     const put = (x, z, pic, a, d) => all.push({ z: z - (pic ? .02 : 0), paint: () => at({ x, z }, () => { g.globalAlpha *= a; g.scale(d, 1); g.drawImage(pics[pic], -size / 2, -size * .72, size, size); }) });
@@ -279,10 +282,11 @@ function gNext(h, a) {                            // 目前狀態按下 a 會出
   return h.darts >= DART.max ? 'dart5' : 'dart';
 }
 function gStart(h, name) {
-  h.running = false; h.x0 = h.x; h.dir0 = h.face; h.pass = -1;
+  h.running = false; h.x0 = h.x; h.dir0 = h.face;
   if (name === 'blink') h.inv = Math.max(h.inv, 18);
   if (name === 'adash') { h.airDashed = true; h.dodgeReq = 0; h.inv = Math.max(h.inv, 14); fx('ring', { x: h.x - h.face * 30, y: h.y + 40, z: h.z, r: 46, life: 12, color: '#d9f59a' }); }
   if (MOVES[name].cost > 20) { h.vx = 0; h.inv = Math.max(h.inv, MOVES[name].dur - 6); Input.rumble(400, .5); }
+  if (name === 'cut') G.dark = 48;
   if (name === 'clone') { const [L, R] = bounds(); h.center = clamp(h.x + h.face * CLONE.ahead, L + 60, R - 60); G.dark = 100; }
 }
 // 空中衝刺：閃躲鍵在空中的用法，每次離地一次，不用能量
@@ -337,19 +341,24 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       if (t <= b) { h.vx = h.face * (t < a ? 4 : lerp(16, 9, (t - a) / (b - a))) * k; if (h.y > 0) h.vy = GRAV; if (t % 3 === 0) gGhost(h, h.x, .45, 10); return true; }
       h.vx *= .92; return true;
     case 'cut': {
-      h.vx = 0; if (t < CUT.from) return true;
-      if (t < CUT.to) {
-        const [x, d, n] = cutAt(t), was = h.x, now = h.x0 + h.dir0 * x * k;
-        if (t === CUT.from) { gWord(h, '蒜影連斬！', 185, { x: h.x0 + h.dir0 * CUT.far * k / 2 }); shake(5); }
-        if (n !== h.pass) { h.pass = n; Sound.play('swing'); }
-        h.x = now; h.y = CUT.high[n]; h.vy = GRAV; h.face = h.dir0 * d; if (t % 2) gGhost(h, h.x, .5, 7);
-        for (const f of G.foes) if (f.hp > 0 && Math.abs(f.z - h.z) < .55 && f.y < 150 && f.x > Math.min(was, now) - 36 * k - f.w / 2 && f.x < Math.max(was, now) + 36 * k + f.w / 2) {
-          if (h.hits.get(f.id) !== n && (n === 4 || strike(f, m, h.face, h.x, true))) h.hits.set(f.id, n);      // 第五趟只做記號，停下來之後才一起爆開
-          if (f.state === 'hurt') { f.stun = f.t + 34; f.vx = 0; }
+      h.vx = 0;
+      if (t === CUT.from) {                      // 一次瞬移到面對的那一側畫面邊緣，同時記下整條線上看得到的敵人
+        const [L, R] = bounds(), x = h.dir0 > 0 ? R : L, n = Math.min(9, Math.ceil(Math.abs(x - h.x) / 90));
+        for (let i = 0; i < n; i++) fx('ghost', { x: lerp(h.x, x, i / n), y: 0, z: h.z, life: 12 + i * 2, a: .3 + .3 * i / n, flat: 1, e: { ...h, t: 13 } });
+        fx('puff', { x: h.x, y: 5, z: h.z, r: 22, life: 18 }); gWord(h, '蒜影一閃！', 190, { x: G.cam + VW / 2, vy: .2, size: 46 });
+        gPass(h, h.x, x); h.x = x; shake(8); Sound.play('blink'); Sound.play('swingBig'); Sound.play('jet');
+        for (const f of G.foes) if (f.hp > 0 && !(f.state === 'enter' && f.t < 0) && Math.abs(f.z - h.z) < .55 && f.x + f.w / 2 > G.cam && f.x - f.w / 2 < G.cam + VW) {
+          h.hits.set(f.id, t);                   // 先定住，等一下才一起被斬開
+          if (f.d.armor) { if (busy(f)) { setState(f, 'recover'); f.atk = null; } } else if (f.y <= 0 && f.state !== 'dizzy') { setState(f, 'hurt'); f.stun = 40; f.vx = 0; f.atk = null; f.windup = 0; }
         }
+        for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55) { s.life = 0; burst(s.x, s.y + 16, s.z, 8, gGreen, 5); }
       }
-      if (t === CUT.to) { h.x = h.x0 + h.dir0 * CUT.far * k; h.y = 0; h.vy = 0; h.jumps = 0; h.face = -h.dir0; gPass(h, h.x0, h.x); fx('puff', { x: h.x, y: 5, z: h.z, r: 18, life: 18 }); }
-      if (t === CUT.end) { let any = false; for (const f of G.foes) if (h.hits.get(f.id) !== undefined && f.hp > 0 && strike(f, m.end, Math.sign(f.x - h.x) || h.face, h.x, true)) { any = true; fx('star', { x: f.x, y: f.y + 50, z: f.z, r: 66, life: 15, color: '#d9f59a', rot: 0 }); } if (any) shake(10); }
+      if (t === CUT.hit) {
+        let any = false;
+        for (const f of G.foes) if (h.hits.has(f.id) && f.hp > 0) { if (f.state === 'getup') setState(f, 'hurt'); if (strike(f, m, h.dir0, f.x - h.dir0 * 60, true)) { any = true; fx('star', { x: f.x, y: f.y + 50, z: f.z, r: 66, life: 15, color: '#d9f59a', rot: 0 }); } }
+        if (any) { shake(14); G.flash = 4; Sound.play('slam'); }
+      }
+      if (t === CUT.out) h.face = -h.dir0;       // 背對敵人停一下，再轉身
       return true;
     }
     case 'drill': {
