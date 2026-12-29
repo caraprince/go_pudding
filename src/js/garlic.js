@@ -1,7 +1,7 @@
 // Copyright 2026 caraprince
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
-// 蒜頭布丁（速度型）：能力、招式、動作、判定和特效。目前只在練習模式出場，h.who 是 'garlic' 時用這裡的規則。
+// 蒜頭布丁（速度型）：能力、招式、動作、判定和特效。h.who 是 'garlic' 時用這裡的規則。
 // 外形沿用 art.js 的史萊姆，換上糖漿（IMG.gglaze）、蒜頭（IMG.bulb）和蒜苗葉（IMG.sprout）。
 
 const SWIFT = { ...HERO, hp: 90, walk: 5.6, run: 10.5, dodge: 19.5, gain: 2.2, fade: .012 };      // dodge 閃躲的初速，另外兩隻是 13，距離跟著等比例變長；fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢

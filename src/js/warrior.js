@@ -1,7 +1,7 @@
 // Copyright 2026 caraprince
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
-// 皮蛋布丁（戰士型）：能力、招式、動作、判定和特效。目前只在練習模式出場，h.who 是 'egg' 時用這裡的規則。
+// 皮蛋布丁（戰士型）：能力、招式、動作、判定和特效。h.who 是 'egg' 時用這裡的規則。
 // 外形沿用 art.js 的史萊姆，換上皮蛋凍醬面（IMG.glaze）和半顆皮蛋（IMG.egg）。
 
 const PI = Math.PI, TURN = PI * 2;

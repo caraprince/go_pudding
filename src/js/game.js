@@ -64,6 +64,7 @@ const STAGE_END = 2900 + VW;
 const PRACTICE_KINDS = [['全部', ['spoon', 'spoon', 'spoon', 'chili', 'chili', 'durian']], ['湯匙兵', ['spoon']], ['辣椒弟', ['chili']], ['榴槤大叔', ['durian']], ['榴槤大王', ['boss']]];
 const PRACTICE_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
 const Practice = { who: 'herb', kind: 0, count: 3, hit: true, ...store.get('practice', {}), save() { store.set('practice', { who: this.who, kind: this.kind, count: this.count, hit: this.hit }); } };
+const Stage = { who: 'herb', ...store.get('stage', {}), save() { store.set('stage', { who: this.who }); } };      // 第一關上次選的角色
 
 let uid = 1;
 const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], time: 0 };
@@ -104,10 +105,10 @@ const HINTS = [
   { need: 'move', text: () => Input.last === 'touch' ? '左半邊畫面拖曳移動' : Input.last === 'pad' ? '左搖桿或十字鍵移動' : '← → 或 A D 移動' },
   { need: 'dash', text: () => `按一下 ${Input.label('dash')} 閃躲，按住再加方向可以跑動` },
   { need: 'lane', text: () => `${Input.label('laneUp')} 跳到後面的戰線，${Input.label('laneDown')} 跳到前面的戰線` },
-  { need: 'finish', text: () => `連按 ${Input.label('light')} 四下，把敵人打飛出去撞倒別人` },
-  { need: 'launch', text: () => `${Input.label('light')} 接 ${Input.label('heavy')} 可以把敵人挑上天，再按 ${Input.label('jump')} 追上去打` },
+  { need: 'finish', text: () => G.hero.who === 'egg' ? `連按 ${Input.label('light')} 三下再按 ${Input.label('heavy')}，把敵人打飛出去撞倒別人` : G.hero.who === 'garlic' ? `連按 ${Input.label('light')} 五下，最後一下把敵人打飛` : `連按 ${Input.label('light')} 四下，把敵人打飛出去撞倒別人` },
+  { need: 'launch', text: () => `${Input.label('light')} 接 ${Input.label('heavy')} 可以把敵人挑上天，${G.hero.who === 'garlic' ? `自己會跟著跳起來，再按 ${Input.label('light')} 連打` : `再按 ${Input.label('jump')} 追上去打`}` },
   { need: 'guard', text: () => `按住 ${Input.label('guard')} 防禦，敵人打到的瞬間才按會彈開攻擊` },
-  { need: 'magic', text: () => `依序推 後、下、前，再按 ${Input.label('heavy')}，噴出香菜龍捲砲` }
+  { need: 'magic', text: () => G.hero.who === 'herb' ? `依序推 後、下、前，再按 ${Input.label('heavy')}，噴出香菜龍捲砲` : `依序推 下、上，再按 ${Input.label('heavy')}，使出${G.hero.who === 'egg' ? '皮蛋衝擊波' : '蒜影連閃'}` }
 ];
 function did(what) { const h = HINTS[G.hint]; if (h && h.need === what && G.hintT > 40) { G.hint++; G.hintT = 0; } }
 
@@ -256,10 +257,11 @@ function startMove(h, name, dir) {
   if (m.dash) h.vx = h.face * m.dash; else if (h.y <= 0) h.vx = 0;
   if (h.who === 'egg') wStart(h, name);
   if (h.who === 'garlic') gStart(h, name);
-  if (name === 'tornado') { h.inv = 120; h.vy = 0; h.y = 0; G.dark = 104; did('magic'); Input.rumble(500, .6); }
-  if (name === 'storm') { h.inv = 176; h.vy = 0; h.y = 0; h.running = false; G.dark = 160; did('magic'); Input.rumble(600, .6); }
-  if (name === 'finish') did('finish');
-  if (name === 'twister') { did('magic'); h.running = false; }
+  if (name === 'tornado') { h.inv = 120; h.vy = 0; h.y = 0; G.dark = 104; Input.rumble(500, .6); }
+  if (name === 'storm') { h.inv = 176; h.vy = 0; h.y = 0; h.running = false; G.dark = 160; Input.rumble(600, .6); }
+  if (['finish', 'homer', 's5'].includes(name)) did('finish');
+  if (m.cost >= 50) did('magic');
+  if (name === 'twister') h.running = false;
   if (name === 'copter') h.vy = 3;
   if (!m.arc && !m.trail) Sound.play(m.snd);
   return true;

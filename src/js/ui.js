@@ -249,6 +249,7 @@ const Menu = {
   perPage: 3,
   open(name) { this.stack.push({ name, i: name === 'version' ? 1 : 0, col: 0, t: 0 }); },
   close() { this.stack.pop(); if (!this.stack.length && G.mode === 'title') this.open('title'); },
+  chooseHero(set) { this.open('who'); this.top.set = set; this.top.i = Math.max(0, Object.keys(HERO_NAMES).indexOf(set.who)); },      // set 是 Stage 或 Practice，記住各自上次選的角色
   reset(name) { this.stack = []; if (name) this.open(name); },
 
   items(m) {
@@ -258,8 +259,8 @@ const Menu = {
       { t: '手把震動', v: Opt.rumble ? '開' : '關', go() { Opt.rumble = !Opt.rumble; Sound.volume(); }, side() { this.go(); } },
       ...(Device.installed ? [] : [{ t: document.fullscreenElement ? '離開全螢幕' : '全螢幕', go: goFull }])
     ];
-    if (m.name === 'title') return [{ t: '開始遊戲', go: () => { this.reset(); startGame(); } }, { t: '練習模式', go: () => { this.open('who'); this.top.i = Math.max(0, Object.keys(HERO_NAMES).indexOf(Practice.who)); } }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '版本資訊', go: () => this.open('version') }];
-    if (m.name === 'who') return [...Object.entries(HERO_NAMES).map(([k, t]) => ({ t, go: () => { Practice.who = k; Practice.save(); this.reset(); startPractice(); } })), { t: '返回', go: () => this.close() }];
+    if (m.name === 'title') return [{ t: '開始遊戲', go: () => this.chooseHero(Stage) }, { t: '練習模式', go: () => this.chooseHero(Practice) }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '版本資訊', go: () => this.open('version') }];
+    if (m.name === 'who') return [...Object.entries(HERO_NAMES).map(([k, t]) => ({ t, go: () => { m.set.who = k; m.set.save(); this.reset(); m.set === Practice ? startPractice() : startGame(0, null, k); } })), { t: '返回', go: () => this.close() }];
     if (m.name === 'options') return [...common, { t: '返回', go: () => this.close() }];
     if (m.name === 'pause' && G.practice) {
       const set = (k, v) => { Practice[k] = v; Practice.save(); }, n = PRACTICE_KINDS.length;
@@ -269,9 +270,9 @@ const Menu = {
         { t: '敵人數量', v: solo ? '1' : String(Practice.count), side: count, go: () => count(1) }, { t: '敵人攻擊', v: Practice.hit ? '開' : '關', side: hit, go: hit },
         { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '重新開始', go: () => { this.reset(); startPractice(); } }, { t: '回標題', go: toTitle }];
     }
-    if (m.name === 'pause') return [{ t: '繼續', go: () => this.close() }, ...common, { t: '重新開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
-    if (m.name === 'lose') return [{ t: '從這一區再挑戰', go: () => { this.reset(); const s = G.stat; s.retry++; startGame(G.zone, s); } }, { t: '從頭開始', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
-    if (m.name === 'win') return [{ t: '再玩一次', go: () => { this.reset(); startGame(); } }, { t: '回標題', go: toTitle }];
+    if (m.name === 'pause') return [{ t: '繼續', go: () => this.close() }, ...common, { t: '重新開始', go: () => { this.reset(); startGame(0, null, G.hero.who); } }, { t: '回標題', go: toTitle }];
+    if (m.name === 'lose') return [{ t: '從這一區再挑戰', go: () => { this.reset(); const s = G.stat; s.retry++; startGame(G.zone, s, G.hero.who); } }, { t: '從頭開始', go: () => { this.reset(); startGame(0, null, G.hero.who); } }, { t: '回標題', go: toTitle }];
+    if (m.name === 'win') return [{ t: '再玩一次', go: () => { this.reset(); startGame(0, null, G.hero.who); } }, { t: '回標題', go: toTitle }];
     if (m.name === 'version') {
       const last = Math.ceil(CHANGELOG.length / this.perPage) - 1, turn = d => { m.page = clamp((m.page || 0) + d, 0, last); };
       return [{ t: '較新', go: () => turn(-1), side: turn, off: !m.page }, { t: '返回', go: () => this.close(), side: turn }, { t: '較舊', go: () => turn(1), side: turn, off: (m.page || 0) === last }];
@@ -352,7 +353,7 @@ const Menu = {
     if (!Sound.ready) text(g, '點一下畫面或按任意鍵開啟聲音', W - 24, H - 22, 16, '#e8d6e6', { align: 'right', weight: 700, line: 4 });
   },
   who(g, m) {
-    text(g, '選擇角色', W / 2, 56, 36, '#ffcf5a', { line: 8 });
+    text(g, m.set === Practice ? '練習模式　選擇角色' : '選擇角色', W / 2, 56, 36, '#ffcf5a', { line: 8 });
     [['herb', '魔法型', '用香菜葉和龍捲風遠遠地打'], ['egg', '戰士型', '用皮蛋近身重擊，蓄力時打不斷'], ['garlic', '速度型', '連打、閃躲，繞到敵人背後打']].forEach(([who, type, s], i) => {
       const x = W / 2 - 447 + i * 302, on = m.i === i;
       g.fillStyle = on ? 'rgba(255,207,90,.16)' : 'rgba(255,255,255,.06)'; rr(g, x, 96, 290, 276, 18); g.fill(); if (on) { g.lineWidth = 3; g.strokeStyle = '#ffcf5a'; g.stroke(); }
@@ -364,7 +365,7 @@ const Menu = {
   help(g) {
     const L = a => Input.label(a), touch = Input.last === 'touch';
     text(g, '操作說明', W / 2, 44, 34, '#ffcf5a', { line: 8 });
-    const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic'), who = G.practice ? G.hero.who : 'herb', egg = who === 'egg', garlic = who === 'garlic';
+    const l = L('light'), h = L('heavy'), j = L('jump'), m = L('magic'), who = G.hero.who, egg = who === 'egg', garlic = who === 'garlic';
     const move = [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`]];
     const left = garlic ? [...move, ['蒜葉快打', `${l}（最多連五下，可用 ${L('dash')} 取消）`], ['蒜瓣飛鏢', `${h}（最多連五發）`], ['跳躍', `${j}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['蒜影一閃', `前 前 ${h}（半條能量）`], ['蒜影連閃', `下 上 ${h}（半條能量）`], ['蒜影無閃', `上 下 後 前 ${h}（一條能量）`]] : egg ? [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', `${l}（最多連三下）`], ['皮蛋重槌', `${h}（按住蓄力，蓄滿最痛）`], ['跳躍', `${j}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['皮蛋突進', `前 前 ${h}（半條能量）`], ['皮蛋衝擊波', `下 上 ${h}（半條能量）`], ['千年皮蛋', `上 下 後 前 ${h}（一條能量）`]] : [['移動', touch ? '左半邊拖曳' : '← →'], ['閃躲、跑動', `${L('dash')}，按住加方向就會跑`], ['換戰線', `${L('laneUp')} 往後排，${L('laneDown')} 往前排`], ['輕攻擊', L('light')], ['魔法普攻', `${L('heavy')}（射出香菜，最多連三發）`], ['跳躍', `${L('jump')}（空中可再跳一次）`], ['防禦', `${L('guard')}（瞬間防禦可彈開）`], ['香菜龍捲砲', `後 下 前 ${L('heavy')}（半條魔力）`], ['香菜龍捲風', `下 上 ${L('heavy')}（半條魔力）`], ['香菜風暴', `後 前 下 上 ${L('heavy')}（一條魔力）`]];
     const right = garlic ? [['蒜葉上挑', `${l} ${h}，自己會跟著跳起來`], ['陀螺旋風', `${l} ${l} ${l} ${h}，前後都打得到`], ['穿身滑步', `跑動中 ${l} 或 ${h}，繞到背後`], ['蒜影步', `${m}，往前瞬移（空中也可以）`], ['空中快打', `空中 ${l} ${l} ${l} ${l}`], ['蒜頭俯衝', `空中 ${h}，打中後可以再跳`], ['空中衝刺', `空中 ${L('dash')}，可加左右`], ['背擊', '從敵人背後打，傷害 1.5 倍'], ['完美閃躲', '快被打到時閃開，敵人會變慢'], ['越打越快', '連擊每 10 下加速，被打到歸零']] : egg ? [['皮蛋全壘打', `${l} ${l} ${l} ${h}，撞倒後面的敵人`], ['鏟起', `${l} ${h}，再按 ${j} 追擊`], ['空中連敲', `空中 ${l} ${l}，第二下打落地`], ['皮蛋墜擊', `空中 ${h}，皮蛋先著地`], ['布丁衝撞', `跑動中 ${l} 或 ${h}`], ['皮蛋飛盤', `${m}，丟出去會飛回來`], ['防禦反擊', `瞬間防禦後馬上按 ${h}`], ['霸體', '蓄力、衝撞、突進時不怕小攻擊'], ['對付榴槤', '蓄滿的重槌一下就能打暈大叔']] : [['全壘打', `${l} ${l} ${l} ${l}，撞倒後面的敵人`], ['挑空', `${l} ${h}，再按 ${j} 追擊`], ['空中三連', `空中 ${l} ${l} ${l}`], ['空中魔攻', `空中 ${h}，往斜下方射，自己往後彈`], ['蜻蜓點水', `空中按住 ${Input.last === 'touch' ? '搖桿往下' : '↓'} 和 ${l}`], ['飛踢', `跑動中 ${l} 或 ${h}`], ['香菜直升機', `空中 ${m}`], ['反擊火球', '看準時機，用攻擊打回去'], ['對付榴槤', '重招累積或引他撞牆，暈了再打']];
