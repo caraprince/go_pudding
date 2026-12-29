@@ -79,7 +79,7 @@ function startGame(zone = 0, keep = null, who) {
   G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam; G.camY = 0;
   if (zone) { G.hero.x = G.cam + 200; G.hero.mp = 60; }
   G.shake = 0; G.stop = 0; G.slow = 0; G.flash = 0; G.dark = 0;
-  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0; G.tornado = G.storm = G.quake = G.giant = null;
+  G.combo = 0; G.comboT = 0; G.goT = 0; G.boss = null; G.endT = 0; G.tornado = G.storm = G.giant = null;
   G.stat = keep || { time: 0, taken: 0, best: 0, retry: 0, ko: 0 };
   G.hint = zone ? HINTS.length : 0; G.hintT = 0;
   G.mode = 'play'; G.practice = false;
@@ -130,7 +130,6 @@ function stepGame() {
   stepHero(h);
   if (G.tornado) stepTornado(G.tornado);
   if (G.storm) stepStorm(G.storm);
-  if (G.quake && ++G.quake.t > 64) G.quake = null;
   G.foes.forEach(stepFoe);
   G.shots.forEach(stepShot); G.shots = G.shots.filter(s => s.life > 0);
   G.items.forEach(stepItem); G.items = G.items.filter(s => s.life > 0);
@@ -461,7 +460,7 @@ function stepAttack(h, dir) {
   }
   // 接下一招
   const b = h.buf?.a;
-  if (b && h.state === 'atk' && !['tornado', 'storm', 'quake', 'giant'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
+  if (b && h.state === 'atk' && !['tornado', 'storm', 'upper', 'giant'].includes(h.move) && !(h.move === 'drop' && h.y > 0)) {
     if (b === 'jump') { if ((h.landed && t > m.act[0] + 1 && (h.move === 'launch' || m.lift || h.y > 0 && h.jumps < 2)) || (t >= m.next && h.y <= 0)) { const l = h.move === 'launch' || m.lift; jump(h, dir); if (l) { h.vy = 13.4; h.vx = h.face * 2; } } }
     else if (t >= m.next || (MOVES[b]?.cost && h.landed && t > m.act[1])) { const n = nextMove(h, b); if (n && startMove(h, n, dir)) return; }
   }
@@ -718,6 +717,7 @@ function stepLaunched(f, L, R) {
 /* ───── 飛行道具、補給 ───── */
 function stepShot(s) {
   if (s.kind === 'disc') { stepDisc(s); return; }
+  if (s.kind === 'wave') { stepWave(s); return; }
   s.age++; s.life--; s.x += s.vx;
   if (s.vy) { s.y += s.vy; if (s.y <= 0) { s.y = 0; s.life = 0; burst(s.x, 8, s.z, 10, ['#6fcf4a', '#a5e67a', '#3f9a2c'], 6, { leaf: 1 }); fx('ring', { x: s.x, y: 2, z: s.z, r: 44, life: 14, flat: 1, color: '#c9f59a' }); } }      // 斜射的香菜葉碰到地面就散開
   if (s.kind === 'leaf' && s.age % 3 === 0) burst(s.x, s.y + 20, s.z, 1, ['#6fcf4a', '#a5e67a'], 2, { leaf: 1 });
