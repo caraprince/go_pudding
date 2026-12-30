@@ -4,7 +4,7 @@
 // 蒜頭布丁（速度型）：能力、招式、動作、判定和特效。h.who 是 'garlic' 時用這裡的規則。
 // 外形沿用 art.js 的史萊姆，換上糖漿（IMG.gglaze）、蒜頭（IMG.bulb）和蒜苗葉（IMG.sprout）。
 
-const SWIFT = { ...HERO, hp: 90, walk: 5.6, run: 10.5, dodge: 19.5, gain: 2.2, fade: .012 };      // dodge 閃躲的初速，另外兩隻是 13，距離跟著等比例變長；fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢
+const SWIFT = { ...HERO, hp: 90, bars: 4, walk: 5.6, run: 10.5, dodge: 19.5, gain: 2.2, fade: .012 };      // dodge 閃躲的初速，另外兩隻是 13，距離跟著等比例變長；fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢
 
 /* 欄位跟 MOVES 一樣。quick 出招中隨時可以用閃躲取消；both 前後都打得到，敵人往外飛 */
 Object.assign(MOVES, {
@@ -428,7 +428,7 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
           h.cuts = Array.from({ length: cuts }, (_, i) => { a += rand(.55, PI - .55); return i === cuts - 1 ? { a: -d * .42, x: 0, y: 0, r: 420, w: 19 } : { a: a % PI, x: i % 2 ? rand(lo, hi) : rand(-34, 34), y: rand(-38, 38), r: rand(105, 215), w: rand(7, 12) }; });
           fx('ring', { x: h.x, y: 46, z: h.z, r: 70, life: 14, color: '#d9f59a' }); burst(h.x, 50, h.z, 10, gGreen, 6); Sound.play('blink');
           gWord(h, '蒜影無閃！', 265, { x: f.x, vy: .15, life: 70, size: 50 });
-        } else if (h.x = x, x === (d > 0 ? R : L)) { h.dashing = false; h.t = miss; h.mp = Math.min(100, h.mp + back); }
+        } else if (h.x = x, x === (d > 0 ? R : L)) { h.dashing = false; h.t = miss; h.mp = Math.min(h.mpMax, h.mp + back); }
         else h.t = run + 1;                      // 還在衝，停在橫衝的姿勢
         return true;
       }
@@ -475,6 +475,6 @@ function gBehind(h, f, fromX) {                   // 背擊的倍率。搓招不
 }
 function gDodged(h) {                             // 剛閃開就被打到：完美閃躲
   if (h.t > DODGED.window || !(h.state === 'dodge' || h.state === 'atk' && ['adash', 'blink'].includes(h.move)) || G.time - h.dodgedAt < 45) return false;
-  h.dodgedAt = G.time; G.foeSlow = DODGED.slow; h.mp = Math.min(100, h.mp + DODGED.mp); h.inv = Math.max(h.inv, DODGED.slow);
+  h.dodgedAt = G.time; G.foeSlow = DODGED.slow; h.mp = Math.min(h.mpMax, h.mp + DODGED.mp); h.inv = Math.max(h.inv, DODGED.slow);
   Sound.play('parry'); Input.rumble(90, .5); gWord(h, '完美閃躲！', h.y + 135, { color: '#a8f0ff' }); return true;
 }

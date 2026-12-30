@@ -5,30 +5,31 @@
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
-const HERO = { hp: 120, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 18, pogo: 16, w: 64, h: 86 };
+const BAR = 50;                                   // 魔力條一段是多少魔力
+const HERO = { hp: 90, bars: 2, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 18, pogo: 16, w: 64, h: 86 };      // bars 魔力條有幾段，一般指令招式用一段，最強的招式用兩段
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
    recoil 空中射出香菜葉時往反方向彈 [水平, 垂直, 同一次跳躍裡每多射一次剩幾成]
    sweep 分段的攻擊 [開始, 結束, box, 和整招不同的數值]，給轉圈的招式用，會把敵人往外打；trail 沿著香菜畫出軌跡 */
 const MOVES = {
-  l1: { dur: 24, act: [6, 10], box: [0, 125, 0, 135], dmg: 6, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
-  l2: { dur: 24, act: [6, 9], box: [0, 175, 0, 95], dmg: 6, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
-  l3: { dur: 34, act: [11, 15], box: [0, 145, 0, 150], dmg: 12, kb: 2.6, stop: 8, next: 20, push: 4, snd: 'swingBig', trail: 1 },
-  launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 10, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
-  leaf: { dur: 28, act: [11, 12], box: null, dmg: 8, next: 14, snd: 'leaf' },          // 魔法普攻最多連續三發，第三發要等收招才能再出招
-  leaf2: { dur: 26, act: [7, 8], box: null, dmg: 8, next: 11, snd: 'leaf' },
-  leaf3: { dur: 42, act: [9, 10], box: null, dmg: 8, next: 42, snd: 'leaf' },
-  finish: { dur: 46, act: [8, 21], box: [-140, 140, 0, 100], power: 3, bowl: 1, launch: [15, 7], dmg: 17, rehit: 6, stop: 13, next: 38, push: 4, snd: 'swingBig', trail: 1, sweep: [
-    [8, 11, [0, 140, 0, 100], { dmg: 6, launch: null, kb: 1, stop: 4, bowl: 0 }], [12, 16, [-140, 0, 0, 100]], [17, 21, [0, 140, 0, 100]]] },
-  al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
-  al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 6, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
-  al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 9, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
-  aleaf: { dur: 26, act: [6, 7], box: null, dmg: 8, air: 1, next: 16, snd: 'leaf', recoil: [6.5, 11, .62] },
-  slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 10, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
-  pogo: { dur: 999, act: [3, 999], box: [-34, 40, -56, 24], dmg: 6, kb: .6, air: 1, stop: 4, next: 999, snd: 'swing' },
-  twister: { dur: 66, act: [14, 50], box: null, dmg: 5, kb: 2.4, power: 1, rehit: 8, stop: 2, next: 58, cost: 50, snd: 'leaf', end: { dmg: 12, launch: [9, 9], power: 2, stop: 8 } },
-  copter: { dur: 46, act: [3, 44], box: [-84, 84, -20, 125], dmg: 5, launch: [.6, 6], power: 1, air: 1, rehit: 7, stop: 2, next: 46, cost: 20, snd: 'leaf' },
+  l1: { dur: 24, act: [6, 10], box: [0, 125, 0, 135], dmg: 5, kb: 3, stop: 4, next: 12, push: 2.6, snd: 'swing', trail: 1 },
+  l2: { dur: 24, act: [6, 9], box: [0, 175, 0, 95], dmg: 5, kb: 2.4, stop: 4, next: 13, push: 2.4, snd: 'swing', trail: 1 },
+  l3: { dur: 34, act: [11, 15], box: [0, 145, 0, 150], dmg: 10, kb: 2.6, stop: 8, next: 20, push: 4, snd: 'swingBig', trail: 1 },
+  launch: { dur: 34, act: [7, 12], box: [-5, 96, 0, 145], dmg: 8, launch: [1.6, 13.6], power: 2, stop: 8, next: 12, push: 2, snd: 'swingBig', arc: [24, 60, 74, -1.5, .7], rev: 1 },
+  leaf: { dur: 28, act: [11, 12], box: null, dmg: 6, next: 14, snd: 'leaf' },          // 魔法普攻最多連續三發，第三發要等收招才能再出招
+  leaf2: { dur: 26, act: [7, 8], box: null, dmg: 6, next: 11, snd: 'leaf' },
+  leaf3: { dur: 42, act: [9, 10], box: null, dmg: 6, next: 42, snd: 'leaf' },
+  finish: { dur: 46, act: [8, 21], box: [-140, 140, 0, 100], power: 3, bowl: 1, launch: [15, 7], dmg: 14, rehit: 6, stop: 13, next: 38, push: 4, snd: 'swingBig', trail: 1, sweep: [
+    [8, 11, [0, 140, 0, 100], { dmg: 5, launch: null, kb: 1, stop: 4, bowl: 0 }], [12, 16, [-140, 0, 0, 100]], [17, 21, [0, 140, 0, 100]]] },
+  al1: { dur: 16, act: [3, 8], box: [-10, 100, -45, 105], dmg: 5, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 44, 54, -.9, .9] },
+  al2: { dur: 16, act: [3, 8], box: [-10, 100, -45, 115], dmg: 5, air: 1, stop: 4, next: 8, snd: 'swing', arc: [30, 52, 56, -.9, .9], rev: 1 },
+  al3: { dur: 22, act: [5, 12], box: [-80, 105, -45, 110], dmg: 8, launch: [8, 6], power: 2, air: 1, stop: 8, next: 20, snd: 'swingBig', arc: [8, 44, 84, -.7, .8] },
+  aleaf: { dur: 26, act: [6, 7], box: null, dmg: 6, air: 1, next: 16, snd: 'leaf', recoil: [6.5, 11, .62] },
+  slide: { dur: 32, act: [4, 22], box: [0, 112, 0, 80], dmg: 8, launch: [6, 8.5], power: 1, stop: 8, kick: 1, next: 22, dash: 9, snd: 'swingBig' },
+  pogo: { dur: 999, act: [3, 999], box: [-34, 40, -56, 24], dmg: 5, kb: .6, air: 1, stop: 4, next: 999, snd: 'swing' },
+  twister: { dur: 66, act: [14, 50], box: null, dmg: 4, kb: 2.4, power: 1, rehit: 8, stop: 2, next: 58, cost: 50, snd: 'leaf', end: { dmg: 8, launch: [9, 9], power: 2, stop: 8 } },
+  copter: { dur: 46, act: [3, 44], box: [-84, 84, -20, 125], dmg: 4, launch: [.6, 6], power: 1, air: 1, rehit: 7, stop: 2, next: 46, cost: 20, snd: 'leaf' },
   tornado: { dur: 116, act: [999, 999], box: null, dmg: 0, next: 116, cost: 50, snd: 'ult' },
   storm: { dur: 172, act: [999, 999], box: null, dmg: 0, next: 172, cost: 100, snd: 'ult' }
 };
@@ -38,11 +39,11 @@ const COMMANDS = [['storm', 'BFDU'], ['twister', 'BDF'], ['tornado', 'DU']];
 const COMMAND = { gap: 30, last: 22, extra: 2 };          // 每個方向之間、最後一個方向到魔法普攻最多幾格；中間可以多滑到幾個方向
 const DOUBLE = { hold: 14, gap: 13, last: 20 };              // 前前：第一下最多按住幾格、放開到再按最多幾格、第二下按下到重攻擊最多幾格
 // 香菜龍捲風：r 地面範圍的半徑（deep 是透視壓扁的比例），lanes 前後打到幾條線遠，rise 捲上天花幾格
-const TORNADO = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 5, fall: 38, lanes: 1 };
+const TORNADO = { r: 480, deep: .95, life: 84, rise: 70, tick: 14, dmg: 4, fall: 26, lanes: 1 };
 const tornadoR = y => 40 + 400 * Math.exp(-Math.max(0, y) / 170);      // 龍捲風在高度 y 的半徑：貼地最寬，往上照指數曲線收窄
 
 // 香菜風暴：全畫面的香菜暴風雪。life 吹多久，tick 每幾格傷害一次，end 最後一陣強風把敵人吹飛
-const STORM = { life: 132, tick: 14, dmg: 7, end: { dmg: 45, launch: [11, 10], power: 3, stop: 6 } };
+const STORM = { life: 132, tick: 14, dmg: 5, end: { dmg: 32, launch: [11, 10], power: 3, stop: 6 } };
 
 const FOES = {
   spoon: { name: '湯匙兵', hp: 42, w: 46, h: 104, spd: 2.1, range: 78, wind: 26, act: [3, 8], rec: 30, dmg: 9, box: [0, 88, 0, 110], cool: [50, 120] },
@@ -86,7 +87,7 @@ const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], t
 /* ───── 開局 ───── */
 function newHero(who = 'herb') {                  // who：herb 香菜布丁、egg 皮蛋布丁、garlic 蒜頭布丁；s 是這個角色的能力
   const s = { egg: WARRIOR, garlic: SWIFT }[who] || HERO;
-  return { id: uid++, who, s, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: s.hp, hpMax: s.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
+  return { id: uid++, who, s, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: s.hp, hpMax: s.hp, mp: 40, mpMax: s.bars * BAR, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
 }
 function startGame(zone = 0, keep = null, who) {
   G.hero = newHero(who); G.lv = LEVELS[Stage.level] || LEVELS[1];
@@ -187,7 +188,7 @@ function stepStage() {
       else {
         G.locked = false; G.zone++;
         if (G.zone >= ZONES.length) { G.mode = 'win'; G.endT = 0; h.state = h.y > 0 ? 'free' : 'win'; h.t = 0; Sound.music(null); Sound.play('win'); }
-        else { G.goT = 1; Sound.play('go'); h.hp = Math.min(h.hpMax, h.hp + 45); h.mp = Math.min(100, h.mp + 20); }
+        else { G.goT = 1; Sound.play('go'); h.hp = Math.min(h.hpMax, h.hp + 45); h.mp = Math.min(h.mpMax, h.mp + 20); }
       }
     }
   }
@@ -336,7 +337,7 @@ function stepHero(h) {
   if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
   stepJelly(h);
   const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
-  h.mp = Math.min(100, h.mp + (G.practice ? .35 : .035));
+  h.mp = Math.min(h.mpMax, h.mp + (G.practice ? .35 : .035));
   const canAct = h.state === 'free' || h.state === 'guard';
 
   if (canAct && h.laneReq && ground && !(h.hop && h.hop.t < h.hop.dur - 3)) {
@@ -518,7 +519,7 @@ function strike(f, m, dir, fromX, ult) {
   f.chain = G.time - f.chainT < 110 ? f.chain + 1 : 1; f.chainT = G.time;      // 連續打同一個敵人，傷害才會遞減
   const back = h.who === 'garlic' ? gBehind(h, f, fromX) : 1, dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (f.chain - 1) * (h.s.fade || .025)) * (f.state === 'dizzy' ? 1.4 : 1) * back));
   f.hp -= dmg; f.flash = 5; h.landed = true;
-  if (!ult) h.mp = Math.min(100, h.mp + (h.s.gain || 2.6));
+  if (!ult) h.mp = Math.min(h.mpMax, h.mp + (h.s.gain || 2.6));
   const big = m.stop > 7, hx = (f.x * 2 + (fromX + dir * 60)) / 3, hy = f.y + f.h * .55;
   hitFx(hx, hy, f.z, big);
   fx('num', { s: dmg, x: f.x + rand(-14, 14), y: f.y + f.h + 6, z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big: big || back > 1 });
@@ -533,6 +534,7 @@ function strike(f, m, dir, fromX, ult) {
     return true;
   }
   if (f.d.armor && f.state !== 'dizzy' && !air) {      // 榴槤有霸體：重招累積夠了才會倒
+    if (h.who === 'egg' && Math.random() < BREAK.odds[m.power || 0] * (f.kind === 'boss' ? BREAK.boss : 1)) { f.armorHp = 0; makeDizzy(f, '擊破霸體！'); return true; }
     f.armorHp += dmg * ((m.power || 0) >= 2 ? 1.6 : .7);
     if (f.armorHp < (f.kind === 'boss' ? 130 : 48)) { if (!big) Sound.play('clang'); if (!['windup', 'attack'].includes(f.state)) f.vx = dir * 1.5; return true; }
     f.armorHp = 0; makeDizzy(f); return true;
@@ -550,7 +552,7 @@ function knockOut(f) {                            // 倒下的敵人在空中再
   if (++G.stat.ko % 50 === 0) { fx('word', { s: `打倒 ${G.stat.ko} 個！`, x: h.x, y: h.y + 190, z: h.z, vy: .4, life: 70, color: '#ffd23e', size: 46 }); Sound.play('item'); }
 }
 function launch(f, vx, vy) { setState(f, 'air'); f.vx = vx; f.vy = vy; if (f.y <= 0) f.y = 1 + (f.hopY || 0); if (f.hop) f.hop.h = f.hopY = 0; f.juggle++; f.spin = f.face * vx > 0 ? -1 : 1; f.hitOthers = new Set(); f.bounces = 0; f.atk = null; f.windup = 0; }
-function makeDizzy(f) { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word', { s: '暈頭轉向！', x: f.x, y: f.h + 40, z: f.z, vy: .5, life: 46, color: '#ffe66b' }); Sound.play('parry'); }
+function makeDizzy(f, s = '暈頭轉向！') { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word', { s, x: f.x, y: f.h + 40, z: f.z, vy: .5, life: 46, color: '#ffe66b' }); Sound.play('parry'); }
 
 /* ───── 打中主角 ───── */
 function hurtHero(dmg, dir, src, heavy) {
@@ -563,7 +565,7 @@ function hurtHero(dmg, dir, src, heavy) {
     if (h.y > 0) h.vy = Math.max(h.vy, 3);        // 空中擋下時稍微頂起來
     did('guard');
     if (h.t <= 11) {                              // 剛按下就被打到：彈開
-      G.stop = 12; h.mp = Math.min(100, h.mp + 14); h.inv = 24; h.counterT = 45; Sound.play('parry'); Input.rumble(90, .6);
+      G.stop = 12; h.mp = Math.min(h.mpMax, h.mp + 14); h.inv = 24; h.counterT = 45; Sound.play('parry'); Input.rumble(90, .6);
       hitFx(h.x + h.face * 50, h.y + 60, h.z, true, '#a8f0ff'); fx('word', { s: '完美防禦！', x: h.x, y: h.y + 130, z: h.z, vy: .7, life: 46, color: '#a8f0ff' });
       if (src?.d) makeDizzy(src);
       return 'parry';
@@ -790,7 +792,7 @@ function stepItem(s) {
   s.age++; s.life--; s.vy -= .5; s.y += s.vy; if (s.y < 0) { s.y = 0; s.vy *= -.4; }
   if (s.age > 15 && Math.abs(h.z - s.z) < .5 && Math.abs(h.x - s.x) < 56 && h.y < 60 && h.hp > 0) {
     s.life = 0; Sound.play('item');
-    if (s.kind === 'pudding') h.hp = Math.min(h.hpMax, h.hp + 25); else h.mp = Math.min(100, h.mp + 35);
+    if (s.kind === 'pudding') h.hp = Math.min(h.hpMax, h.hp + 25); else h.mp = Math.min(h.mpMax, h.mp + 35);
     fx('word', { s: s.kind === 'pudding' ? '體力 +25' : '魔力 +35', x: h.x, y: 120, z: h.z, vy: .8, life: 40, color: s.kind === 'pudding' ? '#ffd98a' : '#9df07a' });
   }
 }

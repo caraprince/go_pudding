@@ -5,7 +5,8 @@
 // 外形沿用 art.js 的史萊姆，換上皮蛋凍醬面（IMG.glaze）和半顆皮蛋（IMG.egg）。
 
 const PI = Math.PI, TURN = PI * 2;
-const WARRIOR = { ...HERO, hp: 160, walk: 4.2, run: 7.8, gain: 4 };      // gain 打中一下回多少能量
+const WARRIOR = { ...HERO, hp: 200, bars: 3, walk: 4.2, run: 7.8, gain: 4 };      // gain 打中一下回多少能量
+const BREAK = { odds: [.08, .12, .25, .4], boss: .4 };                    // 每打中一下有多少機率直接擊破榴槤的霸體，照招式的 power 0 到 3；對頭目再乘 boss
 
 /* 欄位跟 MOVES 一樣。daze 把敵人打暈幾格；lift 打中後可以接跳躍追擊；armor 這段時間有霸體（[開始, 結束]）；tough 連重擊也打不斷；carry 推著敵人走 */
 Object.assign(MOVES, {
