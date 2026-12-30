@@ -533,7 +533,7 @@ function drawChili(g, e) {
 const SPIKES = Array.from({ length: 22 }, (_, i) => i / 22 * Math.PI * 2);
 function drawDurian(g, e) {
   const boss = e.kind === 'boss', p = enemyPose(e), roll = e.state === 'attack' && e.atk === 'roll', step = Math.abs(e.vx) > .3 && e.y <= 0 && !roll ? Math.sin(e.age * .2) * 8 : 0;
-  const S = boss ? 1.42 : 1.05;
+  const S = boss ? 2.27 : 1.05;                     // 改頭目大小時，game.js 的 FOES.boss 也要跟著改
   g.scale(S, S); g.translate(p.x, p.y);
   if (roll) { g.translate(0, -44); g.rotate(e.t * .4); g.translate(0, 44); }
   else if (!['air', 'swirl', 'down', 'dead'].includes(e.state)) { limb(g, -18 + step, -5, 10, '#6b4a22'); limb(g, 18 - step, -5, 10, '#6b4a22'); }
