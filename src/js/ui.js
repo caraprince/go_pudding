@@ -14,7 +14,7 @@ function drawWorld(g) {
   const h = G.hero, all = [...G.foes, ...G.items, ...G.shots, h];
   g.fillStyle = 'rgba(12,4,22,.42)';
   for (const e of all) if (!e.hero || !gHidden(e)) { const k = clamp(1 - ((e.y || 0) + (e.hopY || 0) * 1.6) / 320, .4, 1); g.beginPath(); g.ellipse(e.x - cam, groundY(e.z) + 2, (e.w || 34) * .72 * k * laneScale(e.z), 9 * k, 0, 0, 7); g.fill(); }
-  for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 150, 24, 0, 0, 7); g.stroke(); }
+  for (const f of G.foes) if (f.state === 'attack' && f.atk === 'jump') { g.strokeStyle = 'rgba(255,80,60,.8)'; g.lineWidth = 4; g.beginPath(); g.ellipse(f.tx - cam, groundY(f.lane) + 2, 195, 30, 0, 0, 7); g.stroke(); }
   for (const f of G.fx) if (f.flat) drawFx(g, f, cam);
   if (h.hop || HINTS[G.hint]?.need === 'lane') { const hh = 34 * LANE_S[h.lane]; g.fillStyle = 'rgba(255,235,170,.13)'; g.fillRect(0, groundY(h.lane) - hh, VW, hh * 1.7); }
   if (G.tornado) for (const d of [-1, 1]) all.push({ z: G.tornado.z + d * .3, paint: () => at({ x: G.tornado.x, z: G.tornado.z }, () => drawTornado(g, G.tornado, d)) });
@@ -34,7 +34,7 @@ function drawWorld(g) {
       const white = e.flash > 2 ? .6 : e.state === 'windup' && e.t > e.windup - 14 && G.time % 6 < 3 ? .32 : 0;
       if (white) drawWhite(g, e, white); else DRAW[e.kind](g, e);
       g.restore();
-      if (e.state === 'dizzy') for (let i = 0; i < 3; i++) { const a = e.age * .1 + i * 2.1; star(g, Math.cos(a) * 28, -e.h * (e.kind === 'boss' ? 1.05 : 1) - 12 + Math.sin(a) * 7, 7, '#ffe14a'); }
+      if (e.state === 'dizzy') for (let i = 0; i < 3; i++) { const a = e.age * .1 + i * 2.1; star(g, Math.cos(a) * (e.kind === 'boss' ? 48 : 28), -e.h * (e.kind === 'boss' ? 1.2 : 1) - 12 + Math.sin(a) * 7, 7, '#ffe14a'); }
       if (e.kind !== 'boss' && e.hp > 0 && e.hp < e.hpMax && e.y <= 0) { g.fillStyle = INK; rr(g, -25, -e.h - 14, 50, 7, 3.5); g.fill(); g.fillStyle = '#ff6a4d'; rr(g, -23.5, -e.h - 12.5, 47 * e.hp / e.hpMax, 4, 2); g.fill(); }
     });
     else at(e, () => drawThing(g, e));
@@ -45,9 +45,9 @@ function drawWorld(g) {
   if (G.flash > 0) { g.fillStyle = `rgba(255,250,230,${G.flash * .06})`; g.fillRect(0, 0, W, H); }
 }
 // 閃白：先畫在小畫布上，蓋一層白色再貼回來。canvas 的 filter 很慢，敵人一多就會卡，舊的 Safari 也不支援
-const WHITE = { size: 420, k: 1.6, c: null };
+const WHITE = { k: 1.6, foe: { size: 420, c: null }, boss: { size: 680, c: null } };      // 頭目比較大，用自己的畫布
 function drawWhite(g, e, a) {
-  const { size, k } = WHITE, c = WHITE.c ||= Object.assign(document.createElement('canvas'), { width: size * k, height: size * k }), o = c.getContext('2d');
+  const { k } = WHITE, box = e.kind === 'boss' ? WHITE.boss : WHITE.foe, { size } = box, c = box.c ||= Object.assign(document.createElement('canvas'), { width: size * k, height: size * k }), o = c.getContext('2d');
   o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, c.width, c.height);
   o.save(); o.scale(k, k); o.translate(size / 2, size * .7); DRAW[e.kind](o, e); o.restore();
   o.globalCompositeOperation = 'source-atop'; o.fillStyle = `rgba(255,255,255,${a})`; o.fillRect(0, 0, c.width, c.height);
