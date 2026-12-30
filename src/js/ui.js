@@ -261,7 +261,8 @@ const Menu = {
       ...(Device.installed ? [] : [{ t: document.fullscreenElement ? '離開全螢幕' : '全螢幕', go: goFull }])
     ];
     if (m.name === 'title') return [{ t: '開始遊戲', go: () => this.chooseHero(Stage) }, { t: '練習模式', go: () => this.chooseHero(Practice) }, { t: '操作說明', go: () => this.open('help') }, { t: '設定', go: () => this.open('options') }, { t: '版本資訊', go: () => this.open('version') }];
-    if (m.name === 'who') return [...Object.entries(HERO_NAMES).map(([k, t]) => ({ t, go: () => { m.set.who = k; m.set.save(); this.reset(); m.set === Practice ? startPractice() : startGame(0, null, k); } })), { t: '返回', go: () => this.close() }];
+    const level = d => { Stage.level = (Stage.level + d + LEVELS.length) % LEVELS.length; Stage.save(); };
+    if (m.name === 'who') return [...Object.entries(HERO_NAMES).map(([k, t]) => ({ t, go: () => { m.set.who = k; m.set.save(); this.reset(); m.set === Practice ? startPractice() : startGame(0, null, k); } })), ...(m.set === Stage ? [{ t: '難度', v: `◀ ${LEVELS[Stage.level].name} ▶`, side: level, go: () => level(1) }] : []), { t: '返回', go: () => this.close() }];
     if (m.name === 'options') return [...common, { t: '返回', go: () => this.close() }];
     if (m.name === 'pause' && G.practice) {
       const set = (k, v) => { Practice[k] = v; Practice.save(); }, n = PRACTICE_KINDS.length;
@@ -291,7 +292,7 @@ const Menu = {
     if (Input.capture) { if (Input.clicks.length) Input.capture = null; return; }
     if (m.t < 8) return;
     const move = (P.down ? 1 : 0) - (P.up ? 1 : 0), side = (P.right ? 1 : 0) - (P.left ? 1 : 0);
-    if (m.name === 'who') this.pickHero(m, items.length - 1, move, side);
+    if (m.name === 'who') this.pickHero(m, items, move, side);
     else if (move) { m.i = (m.i + move + items.length) % items.length; Sound.play('move'); }
     if (side && m.name !== 'who') { if (m.name === 'keys') m.col = side > 0 ? 1 : 0; else items[m.i].side?.(side); Sound.play('move'); }
     const act = it => { Sound.play('ok'); it.a ? this.bindRow(m, it.a) : it.go(); };
@@ -300,10 +301,12 @@ const Menu = {
     else if ((P.back || (P.pause && m.name === 'pause')) && !['title', 'win', 'lose'].includes(m.name)) { Sound.play('move'); this.close(); }
   },
 
-  // 角色選擇：左右選角色，上下在角色列和「返回」之間切換；n 是角色數，也是「返回」的位置
-  pickHero(m, n, move, side) {
+  // 角色選擇：上下在角色列、「難度」和「返回」之間切換，左右選角色或改難度；n 是角色數，後面每一項自己一列
+  pickHero(m, items, move, side) {
+    const n = Object.keys(HERO_NAMES).length, rows = items.length - n + 1, at = Math.max(0, m.i - n + 1), next = (at + move + rows) % rows;
     if (m.i < n) m.hero = m.i;                       // 記住選到誰，從「返回」回來時還在同一隻
-    const to = move ? (m.i < n ? n : m.hero || 0) : side && m.i < n ? (m.i + side + n) % n : m.i;
+    if (side && !move && items[m.i].side) { items[m.i].side(side); Sound.play('move'); return; }
+    const to = move ? (next ? n + next - 1 : m.hero || 0) : side && m.i < n ? (m.i + side + n) % n : m.i;
     if (to !== m.i) { m.i = to; Sound.play('move'); }
   },
 
@@ -325,14 +328,14 @@ const Menu = {
     if (m.name === 'keys') this.keys(g, m, items);
     else if (m.name === 'version') { this.version(g, m); items.forEach((it, i) => { g.save(); if (it.off) g.globalAlpha *= .3; row(it, i, W / 2 - 270 + i * 190, 474, 160, 42, 20); g.restore(); }); }
     else if (m.name === 'ios') { this.ios(g); row(items[0], 0, W / 2 - 90, 462, 180, 42, 20); }
-    else if (m.name === 'who') { this.who(g, m); items.forEach((it, i) => i < 3 ? row(it, i, W / 2 - 447 + i * 302, 388, 290, 48, 25) : row(it, i, W / 2 - 90, 470, 180, 42, 20)); }
+    else if (m.name === 'who') { this.who(g, m); items.forEach((it, i) => i < 3 ? row(it, i, W / 2 - 447 + i * 302, 388, 290, 48, 25) : it.v ? row(it, i, W / 2 - 145, 444, 290, 40, 20) : row(it, i, W / 2 - 90, m.set === Stage ? 490 : 470, 180, 40, 20)); }
     else if (m.name === 'help') { this.help(g); row(items[0], 0, W / 2 - 90, 480, 180, 40, 20); }
     else {
       let y = 0, w = 320, rh = 44, x = W / 2 - w / 2;
       if (m.name === 'title') { y = 298; w = 230; x = 90; rh = 36; }
       else if (m.name === 'win') { this.result(g); y = 410; }
       else if (m.name === 'lose') { text(g, '布丁塌了…', W / 2, 170, 60, '#ffb39a', { line: 10 }); y = 270; }
-      else { text(g, m.name === 'pause' ? G.practice ? '練習模式' : '暫停' : '設定', W / 2, 62, 38, '#ffcf5a', { line: 8 }); y = 104; rh = 41; if (m.msg) text(g, m.msg, W / 2, 522, 17, '#ffb39a', { weight: 700 }); }
+      else { text(g, m.name === 'pause' ? G.practice ? '練習模式' : `暫停　${G.lv.name}` : '設定', W / 2, 62, 38, '#ffcf5a', { line: 8 }); y = 104; rh = 41; if (m.msg) text(g, m.msg, W / 2, 522, 17, '#ffb39a', { weight: 700 }); }
       items.forEach((it, i) => row(it, i, x, y + i * (rh + 4), w, rh, 22));
     }
     g.restore();
@@ -415,7 +418,7 @@ const Menu = {
     const s = G.stat, sec = s.time / 60, pts = (sec < 200 ? 2 : sec < 300 ? 1 : 0) + (s.taken < 100 ? 2 : s.taken < 220 ? 1 : 0) + (s.best >= 80 ? 2 : s.best >= 40 ? 1 : 0) - s.retry;
     const [r, c] = pts >= 6 ? ['S', '#ffd23e'] : pts >= 4 ? ['A', '#ff8a5a'] : pts >= 2 ? ['B', '#8ad4ff'] : ['C', '#cbb8cf'];
     text(g, '夜市恢復和平！', W / 2, 76, 50, '#ffcf5a', { line: 10 });
-    [['時間', `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`], ['最大連擊', s.best], ['打倒敵人', s.ko], ['受到傷害', s.taken], ['再挑戰', `${s.retry} 次`]].forEach(([a, b], i) => { text(g, a, 330, 156 + i * 42, 23, '#fff3d6', { align: 'left', line: 5 }); text(g, b, 570, 156 + i * 42, 26, '#fff', { align: 'right', line: 5 }); });
+    [['難度', G.lv.name], ['時間', `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`], ['最大連擊', s.best], ['打倒敵人', s.ko], ['受到傷害', s.taken], ['再挑戰', `${s.retry} 次`]].forEach(([a, b], i) => { text(g, a, 330, 150 + i * 41, 23, '#fff3d6', { align: 'left', line: 5 }); text(g, b, 570, 150 + i * 41, 26, '#fff', { align: 'right', line: 5 }); });
     text(g, r, 700, 240, 150, c, { line: 18 });
   }
 };

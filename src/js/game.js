@@ -65,6 +65,12 @@ const ZONES = [
     { first: [['durian', 0, -1], ['durian', 2, 1], ['spoon', 1, 1], ['spoon', 1, -1]], n: 28, max: 16, mix: ['spoon', 'spoon', 'spoon', 'spoon', 'chili'] }] },
   { x: 2900, boss: 1, waves: [{ first: [['boss', 1, 1]], n: 24, max: 7, mix: ['spoon', 'spoon', 'spoon', 'chili'] }] }
 ];
+// 難度只影響關卡，練習模式固定用普通。hit 敵人的傷害、hp 敵人的體力、num 敵人數量、foes 同時出手的敵人多幾個、wait 出手的間隔、wind 出手前的準備
+const LEVELS = [
+  { name: '簡單', hit: .6, hp: .85, num: .75, foes: -1, wait: 1.4, wind: 1.2 },
+  { name: '普通', hit: 1, hp: 1, num: 1, foes: 0, wait: 1, wind: 1 },
+  { name: '困難', hit: 1.4, hp: 1.25, num: 1.25, foes: 2, wait: .65, wind: .85 }
+];
 const MOB_HP = .6;                                // 關卡裡的小兵數量多，體力打折，才掃得倒
 const STAGE_END = 2900 + VW;
 
@@ -72,7 +78,7 @@ const STAGE_END = 2900 + VW;
 const PRACTICE_KINDS = [['全部', ['spoon', 'spoon', 'spoon', 'chili', 'chili', 'durian']], ['湯匙兵', ['spoon']], ['辣椒弟', ['chili']], ['榴槤大叔', ['durian']], ['榴槤大王', ['boss']]];
 const PRACTICE_COUNTS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
 const Practice = { who: 'herb', kind: 0, count: 3, hit: true, ...store.get('practice', {}), save() { store.set('practice', { who: this.who, kind: this.kind, count: this.count, hit: this.hit }); } };
-const Stage = { who: 'herb', ...store.get('stage', {}), save() { store.set('stage', { who: this.who }); } };      // 第一關上次選的角色
+const Stage = { who: 'herb', level: 1, ...store.get('stage', {}), save() { store.set('stage', { who: this.who, level: this.level }); } };      // 第一關上次選的角色和難度
 
 let uid = 1;
 const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], time: 0 };
@@ -83,7 +89,7 @@ function newHero(who = 'herb') {                  // who：herb 香菜布丁、e
   return { id: uid++, who, s, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: s.hp, hpMax: s.hp, mp: 40, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
 }
 function startGame(zone = 0, keep = null, who) {
-  G.hero = newHero(who);
+  G.hero = newHero(who); G.lv = LEVELS[Stage.level] || LEVELS[1];
   G.foes = []; G.shots = []; G.fx = []; G.items = [];
   G.zone = zone; G.wave = -1; G.locked = false; G.waveWait = 0; G.left = G.cap = G.addWait = 0;
   G.cam = zone ? ZONES[zone].x - 150 : 0; G.camMin = G.cam; G.camY = 0;
@@ -98,7 +104,7 @@ function startGame(zone = 0, keep = null, who) {
 
 function startPractice() {
   startGame(0, null, Practice.who);
-  G.practice = G.locked = true; G.hero.x = VW / 2; G.hint = HINTS.length; G.waveWait = 20;
+  G.practice = G.locked = true; G.lv = LEVELS[1]; G.hero.x = VW / 2; G.hint = HINTS.length; G.waveWait = 20;
 }
 function stepPractice() {
   const live = G.foes.filter(f => f.hp > 0), kinds = PRACTICE_KINDS[Practice.kind][1], max = kinds[0] === 'boss' ? 1 : Practice.count;
@@ -177,7 +183,7 @@ function stepStage() {
     if (w && G.left > 0 && !(G.boss && G.boss.hp <= 0)) reinforce(w);
     else if (!G.foes.some(f => f.state !== 'dead')) {
       if (G.waveWait > 0) G.waveWait--;
-      else if (++G.wave < z.waves.length) { const w = z.waves[G.wave]; w.first.forEach((o, i) => spawn(o[0], o[1], o[2], i * 22)); G.left = w.n; G.cap = w.max; G.addWait = 50; G.waveWait = 45; }
+      else if (++G.wave < z.waves.length) { const w = z.waves[G.wave]; w.first.forEach((o, i) => spawn(o[0], o[1], o[2], i * 22)); G.left = Math.round(w.n * G.lv.num); G.cap = Math.round(w.max * G.lv.num); G.addWait = 50; G.waveWait = 45; }
       else {
         G.locked = false; G.zone++;
         if (G.zone >= ZONES.length) { G.mode = 'win'; G.endT = 0; h.state = h.y > 0 ? 'free' : 'win'; h.t = 0; Sound.music(null); Sound.play('win'); }
@@ -191,7 +197,7 @@ function stepStage() {
 // 小兵倒了就從兩邊補進來，挑人最少的戰線
 function reinforce(w) {
   const live = G.foes.filter(f => f.hp > 0);
-  if (--G.addWait > 0 || live.length >= w.max) return;
+  if (--G.addWait > 0 || live.length >= G.cap) return;
   G.addWait = 10; G.left--;
   const crowd = l => live.filter(f => f.lane === l).length, lane = [0, 1, 2].sort((a, b) => crowd(a) - crowd(b) || Math.random() - .5)[0];
   spawn(pick(w.mix), lane, Math.random() < .6 ? 1 : -1);
@@ -199,7 +205,7 @@ function reinforce(w) {
 const bounds = () => [G.cam + 40, G.cam + VW - 40];
 
 function spawn(kind, lane, side, delay = 0) {
-  const d = FOES[kind], hp = Math.round(d.hp * (!G.practice && (kind === 'spoon' || kind === 'chili') ? MOB_HP : 1));
+  const d = FOES[kind], hp = Math.round(d.hp * G.lv.hp * (!G.practice && (kind === 'spoon' || kind === 'chili') ? MOB_HP : 1));
   const f = { id: uid++, kind, d, x: side > 0 ? G.cam + VW + 70 + delay : G.cam - 70 - delay, y: 0, vx: 0, vy: 0, lane, z: lane, face: -side, hp, hpMax: hp, chain: 0, chainT: 0, w: d.w, h: d.h, state: 'enter', t: -delay, age: Math.floor(rand(0, 100)), cool: rand(20, 70), laneCool: 60, juggle: 0, slot: rand(-1, 1), flash: 0, armorHp: 0, color: pick(['#e2483d', '#3f7fd9', '#e6a12c']) };
   if (kind === 'boss') { G.boss = f; f.summon = false; }
   G.foes.push(f);
@@ -550,6 +556,7 @@ function makeDizzy(f) { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word',
 function hurtHero(dmg, dir, src, heavy) {
   const h = G.hero;
   if (h.who === 'garlic' && G.mode === 'play' && gDodged(h)) return false;
+  dmg = Math.round(dmg * G.lv.hit);
   if (h.inv > 0 || G.mode !== 'play' || ['down', 'getup', 'dead', 'air'].includes(h.state)) return false;
   if (h.state === 'guard') {                      // 前後都擋得住，擋的時候轉向打過來的那一邊
     h.face = -dir;
@@ -598,7 +605,7 @@ function stepFoe(f) {
         if (dist > want + 12) v = f.face * d.spd; else if (dist < want - 24) v = -f.face * d.spd * .75;
         if (!same && f.laneCool <= 0 && dist < 900 && !(many && mates(f.lane + Math.sign(h.lane - f.lane)).length > cap * .45)) { f.lane += Math.sign(h.lane - f.lane); f.laneCool = rand(45, 110) * (f.kind === 'boss' ? .6 : 1); }
         const crowd = G.foes.filter(o => o !== f && busy(o)).length;
-        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < Math.max(2, Math.ceil(cap / (G.practice ? 5 : 4))) && f.x > L && f.x < R) tryAttack(f, dist, same);
+        if (f.cool <= 0 && (!G.practice || Practice.hit) && !f.hop && crowd < Math.max(2, Math.ceil(cap / (G.practice ? 5 : 4))) + G.lv.foes && f.x > L && f.x < R) tryAttack(f, dist, same);
         for (const o of G.foes) if (o !== f && o.lane === f.lane && o.state === 'move' && Math.abs(o.x - f.x) < 50) v += Math.sign(f.x - o.x || f.id - o.id) * .9;
       }
       if (f.state === 'move') f.vx = lerp(f.vx, v, .15);
@@ -610,7 +617,7 @@ function stepFoe(f) {
       if (f.t >= f.windup) { setState(f, 'attack'); f.hit = false; beginAttack(f); }
       break;
     case 'attack': runAttack(f, dx, L, R); break;
-    case 'recover': f.vx *= .8; if (f.t > d.rec) { setState(f, 'move'); f.cool = rand(...d.cool); f.atk = null; } break;
+    case 'recover': f.vx *= .8; if (f.t > d.rec) { setState(f, 'move'); f.cool = rand(...d.cool) * G.lv.wait; f.atk = null; } break;
     case 'hurt': f.vx *= .86; if (f.t > f.stun) { setState(f, 'move'); f.cool = Math.max(f.cool, 20); } break;
     case 'dizzy': f.vx *= .8; if (f.t > (f.kind === 'boss' ? 120 : 110)) { setState(f, 'move'); f.cool = 10; f.armorHp = 0; } break;
     case 'swirl': stepSwirl(f, L, R); return;
@@ -626,7 +633,7 @@ function stepFoe(f) {
 }
 
 function tryAttack(f, dist, same) {
-  const begin = (atk, wind) => { f.atk = atk; f.windup = wind; setState(f, 'windup'); };
+  const begin = (atk, wind) => { f.atk = atk; f.windup = Math.round(wind * G.lv.wind); setState(f, 'windup'); };
   if (f.kind === 'spoon' && same && dist < f.d.range) begin('bonk', f.d.wind);
   if (f.kind === 'chili' && same && dist > 90) begin('fire', f.d.wind);
   else if (f.kind === 'chili' && same) f.cool = 12;
