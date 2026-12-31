@@ -4,7 +4,7 @@
 // 蒜頭布丁（速度型）：能力、招式、動作、判定和特效。h.who 是 'garlic' 時用這裡的規則。
 // 外形沿用 art.js 的史萊姆，換上糖漿（IMG.gglaze）、蒜頭（IMG.bulb）和蒜苗葉（IMG.sprout）。
 
-const SWIFT = { ...HERO, hp: 90, bars: 4, walk: 5.6, run: 10.5, dodge: 19.5, gain: 2.2, fade: .012 };      // dodge 閃躲的初速，另外兩隻是 13，距離跟著等比例變長；fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢
+const SWIFT = { ...HERO, hp: 90, bars: 4, walk: 5.6, run: 10.5, dodge: 19.5, gain: 2.2, fade: .012, crit: { odds: .2, mul: [1.5, 2] } };      // dodge 閃躲的初速，另外兩隻是 13，距離跟著等比例變長；fade 連擊越多傷害扣得越少，這個角色打的下數多，扣得比別人慢；crit 爆擊的機率和倍率
 
 /* 欄位跟 MOVES 一樣。quick 出招中隨時可以用閃躲取消；both 前後都打得到，敵人往外飛 */
 Object.assign(MOVES, {
@@ -213,7 +213,6 @@ const LIME = '190,240,130', gGreen = ['#d9f59a', '#8fd45a', '#fbefd6'];
 const gLines = (g, x0, x1, ys, a = .75) => { g.lineCap = 'round'; ys.forEach((y, i) => { const o = i * 37 % 30, q = g.createLinearGradient(x0 + o, 0, x1, 0); q.addColorStop(0, `rgba(${LIME},0)`); q.addColorStop(1, `rgba(${LIME},${a})`); g.strokeStyle = q; g.lineWidth = 3 + i % 3; g.beginPath(); g.moveTo(x0 + o, y); g.lineTo(x1, y); g.stroke(); }); };
 const gGlow = (g, x, y, r, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${LIME},${a})`); q.addColorStop(1, `rgba(${LIME},0)`); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 const gGhost = (h, x = h.x, a = .5, life = 12) => fx('ghost', { x, y: h.y, z: h.z, life, a, flat: 1, e: { ...h } });
-const gWord = (h, s, y, o = {}) => fx('word', { s, x: h.x, y, z: h.z, vy: .4, life: 46, color: '#d9f59a', ...o });
 function gBack(g, e, p) {                         // 畫在角色後面
   const t = e.t, m = e.move;
   if (G_TURN[m]) spinRings(g, p, true);
@@ -313,7 +312,7 @@ function gCutHeld(h, m, side, all) {              // 砍一刀。旁邊的敵人
   const last = m.launch;
   h.held.forEach((o, i) => {
     if (i && !all) return; const { f } = o, j = f.juggle, c = G.combo, b = G.stat.best; if (f.state === 'getup') setState(f, 'hurt');
-    if (!last) f.hp += 1e4; strike(f, m, side(o), h.px, true); if (!last) { f.hp = Math.max(1, f.hp - 1e4); f.juggle = j; }
+    if (!last) f.hp += 1e6; strike(f, m, side(o), h.px, true); if (!last) { f.hp = Math.max(1, f.hp - 1e6); f.juggle = j; }
     if (i) { G.combo = c; G.stat.best = b; }
   });
 }
@@ -365,7 +364,7 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       if (t === CUT.from) {                      // 一次瞬移到面對的那一側畫面邊緣，同時記下整條線上看得到的敵人
         const [L, R] = bounds(), x = h.dir0 > 0 ? R : L, n = Math.min(9, Math.ceil(Math.abs(x - h.x) / 90));
         for (let i = 0; i < n; i++) fx('ghost', { x: lerp(h.x, x, i / n), y: 0, z: h.z, life: 12 + i * 2, a: .3 + .3 * i / n, flat: 1, e: { ...h, t: 13 } });
-        fx('puff', { x: h.x, y: 5, z: h.z, r: 22, life: 18 }); gWord(h, '蒜影一閃！', 190, { x: G.cam + VW / 2, vy: .2, size: 46 });
+        fx('puff', { x: h.x, y: 5, z: h.z, r: 22, life: 18 });
         gPass(h, h.x, x); h.x = x; shake(8); Sound.play('blink'); Sound.play('swingBig'); Sound.play('jet');
         for (const f of G.foes) if (f.hp > 0 && !(f.state === 'enter' && f.t < 0) && Math.abs(f.z - h.z) < .55 && f.x + f.w / 2 > G.cam && f.x - f.w / 2 < G.cam + VW) {
           h.hits.set(f.id, t);                   // 先定住，等一下才一起被斬開
@@ -388,7 +387,7 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
         if (t === at[i]) {                       // 每一段出發：沿路留下殘影
           h.face = i < last ? Math.sign(q[0] - p[0]) || h.dir0 : h.dir0; Sound.play('blink'); Sound.play(i < last ? 'swing' : 'swingBig'); shake(4);
           for (let n = 0; n < 2; n++) fx('ghost', { x: lerp(p[0], q[0], .2 + n * .35), y: lerp(p[1], q[1], .2 + n * .35), z: h.z, life: 13, a: .5, flat: 1, e: { ...h } });
-          if (!i) { gWord(h, '蒜影連閃！', 300, { x: h.x0 - h.dir0 * 190, vy: .2, size: 42 }); fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 18 }); }
+          if (!i) { fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 18 }); }
         }
         if (i === last - 1 && t === 54) h.face = h.dir0;
         h.x = lerp(p[0], q[0], u); h.y = Math.max(0, lerp(p[1], q[1], u)); h.vy = h.y > 0 ? GRAV : 0;
@@ -427,7 +426,6 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
           const off = h.held.map(o => (o.x - h.px) / k), lo = Math.min(...off) - 34, hi = Math.max(...off) + 34; let a = rand(0, PI);      // 切到旁邊敵人的刀，位置散到他們身上
           h.cuts = Array.from({ length: cuts }, (_, i) => { a += rand(.55, PI - .55); return i === cuts - 1 ? { a: -d * .42, x: 0, y: 0, r: 420, w: 19 } : { a: a % PI, x: i % 2 ? rand(lo, hi) : rand(-34, 34), y: rand(-38, 38), r: rand(105, 215), w: rand(7, 12) }; });
           fx('ring', { x: h.x, y: 46, z: h.z, r: 70, life: 14, color: '#d9f59a' }); burst(h.x, 50, h.z, 10, gGreen, 6); Sound.play('blink');
-          gWord(h, '蒜影無閃！', 265, { x: f.x, vy: .15, life: 70, size: 50 });
         } else if (h.x = x, x === (d > 0 ? R : L)) { h.dashing = false; h.t = miss; h.mp = Math.min(h.mpMax, h.mp + back); }
         else h.t = run + 1;                      // 還在衝，停在橫衝的姿勢
         return true;
@@ -470,11 +468,10 @@ function gHaste(h) {                              // 這一格要不要多走一
 }
 function gBehind(h, f, fromX) {                   // 背擊的倍率。搓招不算
   if (h.state === 'atk' && MOVES[h.move].cost || !(f.face * (f.x - fromX) > 0)) return 1;
-  if (!(G.time - f.backT < 40)) fx('word', { s: '背擊！', x: f.x, y: f.y + f.h + 34, z: f.z, vy: .6, life: 26, color: '#ffd23e', size: 25 });
-  f.backT = G.time; return BACKSTAB;
+  return BACKSTAB;
 }
 function gDodged(h) {                             // 剛閃開就被打到：完美閃躲
   if (h.t > DODGED.window || !(h.state === 'dodge' || h.state === 'atk' && ['adash', 'blink'].includes(h.move)) || G.time - h.dodgedAt < 45) return false;
   h.dodgedAt = G.time; G.foeSlow = DODGED.slow; h.mp = Math.min(h.mpMax, h.mp + DODGED.mp); h.inv = Math.max(h.inv, DODGED.slow);
-  Sound.play('parry'); Input.rumble(90, .5); gWord(h, '完美閃躲！', h.y + 135, { color: '#a8f0ff' }); return true;
+  Sound.play('parry'); Input.rumble(90, .5); return true;
 }
