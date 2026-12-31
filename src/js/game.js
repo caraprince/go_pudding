@@ -5,8 +5,9 @@
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
+const DMG = { scale: 10, spread: .1 };              // 畫面上的體力和傷害是下面這些表的幾倍；每一下隨機加減幾成
 const BAR = 50;                                   // 魔力條一段是多少魔力
-const HERO = { hp: 90, bars: 2, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 18, pogo: 16, w: 64, h: 86 };      // bars 魔力條有幾段，一般指令招式用一段，最強的招式用兩段
+const HERO = { hp: 90, bars: 2, gain: 2.6, hurt: .8, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 18, pogo: 16, w: 64, h: 86 };      // bars 魔力條有幾段，一般指令招式用一段，最強的招式用兩段；gain 打中一下、hurt 每受到表上 1 點傷害回多少魔力，不會自己恢復
 
 /* act 有效時間；box 攻擊範圍 [後,前,下,上]；next 幾格後可以接下一招；push 前進速度
    launch [水平,垂直] 把敵人打飛；power 2 以上可以破霸體；bowl 被打飛的敵人會撞倒別人
@@ -94,7 +95,7 @@ const G = { mode: 'title', hero: null, foes: [], shots: [], fx: [], items: [], t
 /* ───── 開局 ───── */
 function newHero(who = 'herb') {                  // who：herb 香菜布丁、egg 皮蛋布丁、garlic 蒜頭布丁；s 是這個角色的能力
   const s = { egg: WARRIOR, garlic: SWIFT }[who] || HERO;
-  return { id: uid++, who, s, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: s.hp, hpMax: s.hp, mp: 40, mpMax: s.bars * BAR, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
+  return { id: uid++, who, s, hero: true, kind: 'hero', x: 180, y: 0, vx: 0, vy: 0, lane: 1, z: 1, face: 1, hp: s.hp * DMG.scale, hpMax: s.hp * DMG.scale, mp: 40, mpMax: s.bars * BAR, w: HERO.w, h: HERO.h, state: 'free', t: 0, age: 0, inv: 0, squash: 0, jumps: 0, buf: null, running: false, runT: 0, dodgeCool: 0, combo: 0, hurtN: 0, dirs: [] };
 }
 function startGame(zone = 0, keep = null, who) {
   G.hero = newHero(who); G.lv = LEVELS[Stage.level] || LEVELS[1];
@@ -195,7 +196,7 @@ function stepStage() {
       else {
         G.locked = false; G.zone++;
         if (G.zone >= ZONES.length) { G.mode = 'win'; G.endT = 0; h.state = h.y > 0 ? 'free' : 'win'; h.t = 0; Sound.music(null); Sound.play('win'); }
-        else { G.goT = 1; Sound.play('go'); h.hp = Math.min(h.hpMax, h.hp + 45); h.mp = Math.min(h.mpMax, h.mp + 20); }
+        else { G.goT = 1; Sound.play('go'); h.hp = Math.min(h.hpMax, h.hp + 45 * DMG.scale); }
       }
     }
   }
@@ -215,7 +216,7 @@ const bounds = () => [G.cam + 40, G.cam + VW - 40];
 
 function bigger(d) { const k = BIG.size; return { ...d, w: d.w * k, h: d.h * k, hp: d.hp * BIG.hp, dmg: Math.round(d.dmg * BIG.dmg), range: d.box ? d.range * k : d.range, box: d.box?.map(v => v * k), pad: 20 }; }
 function spawn(kind, lane, side, delay = 0, big = false) {
-  const d = big ? bigger(FOES[kind]) : FOES[kind], hp = Math.round(d.hp * G.lv.hp * (!G.practice && (kind === 'spoon' || kind === 'chili') ? MOB_HP : 1));
+  const d = big ? bigger(FOES[kind]) : FOES[kind], hp = Math.round(d.hp * DMG.scale * G.lv.hp * (!G.practice && (kind === 'spoon' || kind === 'chili') ? MOB_HP : 1));
   const f = { id: uid++, kind, d, x: side > 0 ? G.cam + VW + 70 + (d.pad || 0) + delay : G.cam - 70 - (d.pad || 0) - delay, y: 0, vx: 0, vy: 0, lane, z: lane, face: -side, hp, hpMax: hp, chain: 0, chainT: 0, w: d.w, h: d.h, size: big ? BIG.size : 1, state: 'enter', t: -delay, age: Math.floor(rand(0, 100)), cool: rand(20, 70), laneCool: 60, juggle: 0, slot: rand(-1, 1), flash: 0, armorHp: 0, color: pick(['#e2483d', '#3f7fd9', '#e6a12c']) };
   if (kind === 'boss') { G.boss = f; f.summon = false; }
   G.foes.push(f);
@@ -346,7 +347,6 @@ function stepHero(h) {
   if (h.hurtCool > 0 && --h.hurtCool === 0) h.hurtN = 0;
   stepJelly(h);
   const I = G.mode === 'play' ? Input.held : {}, dir = (I.right ? 1 : 0) - (I.left ? 1 : 0), ground = h.y <= 0;
-  h.mp = Math.min(h.mpMax, h.mp + (G.practice ? .35 : .035));
   const canAct = h.state === 'free' || h.state === 'guard';
 
   if (canAct && h.laneReq && ground && !(h.hop && h.hop.t < h.hop.dur - 3)) {
@@ -467,17 +467,16 @@ function stepAttack(h, dir) {
   if (box && t >= m.act[0] && t <= m.act[1]) {
     const rehit = m.rehit || 999;
     for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && !(t - (h.hits.get(f.id) ?? -999) < rehit) && overlap(h, box, f)) if (strike(f, hit, m.sweep || m.both ? Math.sign(f.x - h.x) || h.face : h.face, h.x)) {
-      if (m.kick && !h.hits.size) fx('word', { s: '飛踢！', x: h.x + h.face * 20, y: 165, z: h.z, vy: .6, life: 34, color: '#ffd98a' });
       h.hits.set(f.id, t);
       if (m.daze && f.hp > 0 && !f.d.armor && f.state === 'hurt') { makeDizzy(f); f.t = 110 - m.daze; }
     }
     for (const s of G.shots) if (s.foe && Math.abs(s.z - h.z) < .55 && overlap(h, box, s)) {      // 把火球打回去
-      s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e'); G.fx.push({ type: 'word', s: '打回去！', x: h.x, y: 130, z: h.z, vx: 0, vy: .8, t: 0, life: 40, color: '#ffd23e' });
+      s.foe = false; s.vx = h.face * 11; s.dmg = 20; s.hits = new Set(); s.life = 120; G.stop = 6; Sound.play('parry'); hitFx(s.x, s.y + 10, s.z, false, '#ffd23e');
     }
   }
   if (h.move === 'twister' && t >= m.act[0] && t <= m.act[1]) {
     const x = h.x + h.face * 60, far = jetReach(h), end = t === m.act[1];
-    if (t === m.act[0]) { Sound.play('jet'); shake(6); Input.rumble(400, .6); fx('word', { s: '香菜龍捲砲！', x: h.x, y: 165, z: h.z, vy: .5, life: 40, color: '#c9f59a' }); }
+    if (t === m.act[0]) { Sound.play('jet'); shake(6); Input.rumble(400, .6); }
     if (t % 2 === 0) fx('dot', { x: x + h.face * rand(0, far), y: rand(20, 95), z: h.z, vx: h.face * rand(6, 14), vy: rand(-1, 3), r: rand(3, 5), color: pick(['#6fcf4a', '#a5e67a', '#3f9a2c']), life: 20, leaf: 1 });
     const inJet = o => Math.abs(o.z - h.z) < .55 && (o.x - h.x) * h.face > 0 && Math.abs(o.x - x) < far + o.w / 2 && o.y < 125;
     for (const f of G.foes) if (inJet(f) && (end || t - (h.hits.get(f.id) ?? -99) >= m.rehit) && strike(f, end ? m.end : m, h.face, f.x - h.face * 60, true)) h.hits.set(f.id, t);
@@ -487,12 +486,10 @@ function stepAttack(h, dir) {
   if (h.move === 'tornado' && t === 24) {
     h.y = 0; G.flash = 5; shake(12); Sound.play('slam'); Sound.play('wind');
     G.tornado = { x: h.x, z: h.z, t: 0, life: TORNADO.life };
-    fx('word', { s: '香菜龍捲風！', x: h.x, y: 215, z: h.z, vy: .4, life: 50, color: '#d8f56a', size: 44 });
   }
   if (h.move === 'storm' && t === 26) {
     h.y = 0; G.flash = 7; shake(14); Sound.play('slam'); Sound.play('wind');
     G.storm = { t: 0, life: STORM.life, dir: h.face };
-    fx('word', { s: '香菜風暴！', x: h.x, y: 200, z: h.z, vy: .3, life: 60, color: '#eaffb8', size: 54 });
   }
   if (h.move.startsWith('leaf') && t === m.act[0]) {      // 魔法普攻：把香菜葉甩出去，會穿過整排敵人
     G.shots.push({ kind: 'leaf', x: h.x + h.face * 44, y: 34, z: h.lane, w: 56, h: 50, vx: h.face * 10.5, dmg: m.dmg, life: 110, age: 0, hits: new Set() });
@@ -521,17 +518,19 @@ function overlap(a, box, b) {
 }
 
 /* ───── 打中敵人 ───── */
+const vary = () => rand(1 - DMG.spread, 1 + DMG.spread), hurtBy = v => Math.max(1, Math.round(v * DMG.scale));      // 表上的傷害換成畫面上的
 function strike(f, m, dir, fromX, ult) {
   if (f.state === 'dead' || f.state === 'swirl' || f.state === 'getup' || f.state === 'enter' && f.t < 0 || (f.state === 'down' && !ult)) return false;
   const h = G.hero;
   G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo);
   f.chain = G.time - f.chainT < 110 ? f.chain + 1 : 1; f.chainT = G.time;      // 連續打同一個敵人，傷害才會遞減
-  const back = h.who === 'garlic' ? gBehind(h, f, fromX) : 1, dmg = Math.max(1, Math.round(m.dmg * Math.max(.45, 1 - (f.chain - 1) * (h.s.fade || .025)) * (f.state === 'dizzy' ? 1.4 : 1) * back));
+  const back = h.who === 'garlic' ? gBehind(h, f, fromX) : 1, crit = !!h.s.crit && Math.random() < h.s.crit.odds, k = crit ? Math.max(back, rand(...h.s.crit.mul)) : back * vary();      // 爆擊和背擊不相乘，取大的
+  const dmg = hurtBy(m.dmg * Math.max(.45, 1 - (f.chain - 1) * (h.s.fade || .025)) * (f.state === 'dizzy' ? 1.4 : 1) * k);
   f.hp -= dmg; f.flash = 5; h.landed = true;
-  if (!ult) h.mp = Math.min(h.mpMax, h.mp + (h.s.gain || 2.6));
+  if (!ult) h.mp = Math.min(h.mpMax, h.mp + h.s.gain);
   const big = m.stop > 7, hx = (f.x * 2 + (fromX + dir * 60)) / 3, hy = f.y + Math.min(f.h * .55, 110);
   hitFx(hx, hy, f.z, big);
-  fx('num', { s: dmg, x: f.x + rand(-14, 14), y: f.y + f.h + 6, z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big: big || back > 1 });
+  fx('num', { s: dmg, x: f.x + rand(-36, 36), y: f.y + f.h + 6 + (crit ? 30 : rand(0, 18)), z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big: big || back > 1, crit });
   G.stop = Math.max(G.stop, m.stop); if (big) { shake(m.stop * .7); Input.rumble(120, .8); } else Input.rumble(50, .35);
   Sound.play(big ? 'hitBig' : 'hit');
   const dead = f.hp <= 0, air = f.y > 0 || f.state === 'air';
@@ -543,8 +542,8 @@ function strike(f, m, dir, fromX, ult) {
     return true;
   }
   if (f.d.armor && f.state !== 'dizzy' && !air) {      // 榴槤有霸體：重招累積夠了才會倒
-    if (h.who === 'egg' && Math.random() < BREAK.odds[m.power || 0] * (f.kind === 'boss' ? BREAK.boss : 1)) { f.armorHp = 0; makeDizzy(f, '擊破霸體！'); return true; }
-    f.armorHp += dmg * ((m.power || 0) >= 2 ? 1.6 : .7);
+    if (h.who === 'egg' && Math.random() < BREAK.odds[m.power || 0] * (f.kind === 'boss' ? BREAK.boss : 1)) { f.armorHp = 0; fx('star', { x: f.x, y: f.y + Math.min(f.h * .6, 120), z: f.z, r: 110, life: 18, color: '#ffe66b', rot: .3 }); makeDizzy(f); return true; }
+    f.armorHp += dmg / DMG.scale * ((m.power || 0) >= 2 ? 1.6 : .7);
     if (f.armorHp < (f.kind === 'boss' ? 130 : 48)) { if (!big) Sound.play('clang'); if (!['windup', 'attack'].includes(f.state)) f.vx = dir * 1.5; return true; }
     f.armorHp = 0; makeDizzy(f); return true;
   }
@@ -561,13 +560,14 @@ function knockOut(f) {                            // 倒下的敵人在空中再
   if (++G.stat.ko % 50 === 0) { fx('word', { s: `打倒 ${G.stat.ko} 個！`, x: h.x, y: h.y + 190, z: h.z, vy: .4, life: 70, color: '#ffd23e', size: 46 }); Sound.play('item'); }
 }
 function launch(f, vx, vy) { setState(f, 'air'); f.vx = vx; f.vy = vy; if (f.y <= 0) f.y = 1 + (f.hopY || 0); if (f.hop) f.hop.h = f.hopY = 0; f.juggle++; f.spin = f.face * vx > 0 ? -1 : 1; f.hitOthers = new Set(); f.bounces = 0; f.atk = null; f.windup = 0; }
-function makeDizzy(f, s = '暈頭轉向！') { setState(f, 'dizzy'); f.vx = 0; f.atk = null; fx('word', { s, x: f.x, y: f.h + 40, z: f.z, vy: .5, life: 46, color: '#ffe66b' }); Sound.play('parry'); }
+function makeDizzy(f) { setState(f, 'dizzy'); f.vx = 0; f.atk = null; Sound.play('parry'); }
 
 /* ───── 打中主角 ───── */
+const pain = (h, v) => { h.mp = Math.min(h.mpMax, h.mp + v * h.s.hurt); };      // 被打到回魔力
 function hurtHero(dmg, dir, src, heavy) {
   const h = G.hero;
   if (h.who === 'garlic' && G.mode === 'play' && gDodged(h)) return false;
-  dmg = Math.round(dmg * G.lv.hit);
+  const base = dmg * G.lv.hit; dmg = hurtBy(base * vary());
   if (h.inv > 0 || G.mode !== 'play' || ['down', 'getup', 'dead', 'air'].includes(h.state)) return false;
   if (h.state === 'guard') {                      // 前後都擋得住，擋的時候轉向打過來的那一邊
     h.face = -dir;
@@ -575,7 +575,7 @@ function hurtHero(dmg, dir, src, heavy) {
     did('guard');
     if (h.t <= 11) {                              // 剛按下就被打到：彈開
       G.stop = 12; h.mp = Math.min(h.mpMax, h.mp + 14); h.inv = 24; h.counterT = 45; Sound.play('parry'); Input.rumble(90, .6);
-      hitFx(h.x + h.face * 50, h.y + 60, h.z, true, '#a8f0ff'); fx('word', { s: '完美防禦！', x: h.x, y: h.y + 130, z: h.z, vy: .7, life: 46, color: '#a8f0ff' });
+      hitFx(h.x + h.face * 50, h.y + 60, h.z, true, '#a8f0ff');
       if (src?.d) makeDizzy(src);
       return 'parry';
     }
@@ -583,11 +583,11 @@ function hurtHero(dmg, dir, src, heavy) {
     return 'guard';
   }
   if (armored(h, heavy) && h.hp > dmg) {          // 霸體：照樣扣血，但動作不會被打斷
-    h.hp -= dmg; G.stat.taken += dmg; h.inv = 12; G.stop = 3; Sound.play('clang'); burst(h.x, h.y + 60, h.z, 7, ['#ffd98a', '#fff'], 6);
+    h.hp -= dmg; G.stat.taken += dmg; pain(h, base); h.inv = 12; G.stop = 3; Sound.play('clang'); burst(h.x, h.y + 60, h.z, 7, ['#ffd98a', '#fff'], 6);
     return 'hit';
   }
   if (h.hop) h.hop.h = h.hopY = 0;
-  h.hp = Math.max(0, h.hp - dmg); G.stat.taken += dmg; h.comboBase = G.combo; h.hurtN++; h.hurtCool = 70; h.buf = null; h.running = false;
+  h.hp = Math.max(0, h.hp - dmg); G.stat.taken += dmg; pain(h, base); h.comboBase = G.combo; h.hurtN++; h.hurtCool = 70; h.buf = null; h.running = false;
   hitFx(h.x, h.y + 55, h.z, heavy, '#ff9a8a'); burst(h.x, h.y + 60, h.z, 6, ['#a5532a', '#ffe0a0'], 6);
   Sound.play('hurt'); G.stop = heavy ? 9 : 6; shake(heavy ? 11 : 6); Input.rumble(200, heavy ? 1 : .6);
   if (heavy || h.hp <= 0 || h.hurtN >= 3 || h.y > 0) { setState(h, 'air'); h.vx = dir * 5; h.vy = 8; h.y = Math.max(h.y, 1); h.face = -dir; h.bounced = false; h.hurtN = 0; }
@@ -651,7 +651,7 @@ function tryAttack(f, dist, same) {
   if (f.kind === 'durian' && same) { if (dist < f.d.range) begin('slam', f.d.wind); else if (dist > 240 && Math.random() < .03) begin('roll', 46); }
   if (f.kind === 'boss') {
     const low = f.hp < f.hpMax * .5;
-    if (low && !f.summon) { f.summon = true; spawn('spoon', 0, 1); spawn('chili', 2, -1, 30); fx('word', { s: '小的們，上！', x: f.x, y: f.h * 1.25 + 35, z: f.z, vy: .3, life: 80, color: '#ffce3a' }); }
+    if (low && !f.summon) { f.summon = true; spawn('spoon', 0, 1); spawn('chili', 2, -1, 30); }
     if (same && dist < f.d.range) begin('slam', low ? 32 : f.d.wind);
     else if (same && dist > 260 && Math.random() < .06) begin('roll', low ? 38 : 50);
     else if (Math.random() < (low ? .022 : .012)) begin('jump', 34);
@@ -707,8 +707,8 @@ function stepStorm(s) {
     if (end) { if (f.state === 'getup') setState(f, 'hurt'); strike(f, STORM.end, s.dir, f.x - s.dir * 60, true); continue; }
     if (f.state !== 'air') { if (f.state !== 'hurt') setState(f, 'hurt'); f.stun = f.t + 20; f.atk = null; f.windup = 0; f.vx = lerp(f.vx, s.dir * 1.1, .2); }
     if ((s.t + f.id * 5) % STORM.tick === 0) {
-      f.hp = Math.max(1, f.hp - STORM.dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');
-      fx('num', { s: STORM.dmg, x: f.x + rand(-12, 12), y: f.y + f.h + 6, z: f.z, vy: 2.4, g: .09, life: 28 });
+      const dmg = hurtBy(STORM.dmg * vary()); f.hp = Math.max(1, f.hp - dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');
+      fx('num', { s: dmg, x: f.x + rand(-12, 12), y: f.y + f.h + 6, z: f.z, vy: 2.4, g: .09, life: 28 });
       burst(f.x, f.y + f.h * .6, f.z, 3, ['#6fcf4a', '#a5e67a', '#eaffb8'], 6, { leaf: 1 });
     }
   }
@@ -736,8 +736,8 @@ function stepSwirl(f, L, R) {
   const r = lerp(w.r, tornadoR(w.y0 + u * u * 900) * .92, k);      // 沿著龍捲風的邊緣繞，越往上越集中
   f.x = w.x + Math.cos(w.a) * r; f.z = clamp(lerp(w.z0, w.z + Math.sin(w.a) * lerp(.9, .1, Math.sqrt(u)), k), 0, 2); f.y = w.y0 + u * u * 900;
   if (f.t % TORNADO.tick === 7 && f.t < TORNADO.rise) {
-    f.hp = Math.max(1, f.hp - TORNADO.dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');
-    fx('num', { s: TORNADO.dmg, x: f.x, y: f.y + f.h + 6, z: f.z, vy: 2.4, g: .09, life: 30 });
+    const dmg = hurtBy(TORNADO.dmg * vary()); f.hp = Math.max(1, f.hp - dmg); f.flash = 4; G.combo++; G.comboT = 110; G.stat.best = Math.max(G.stat.best, G.combo); Sound.play('hit');
+    fx('num', { s: dmg, x: f.x, y: f.y + f.h + 6, z: f.z, vy: 2.4, g: .09, life: 30 });
   }
   if (f.t >= w.out) {                            // 隨機掉到某一條戰線
     f.lane = f.z = Math.floor(rand(0, 3)); f.x = clamp(w.x + rand(-420, 420), L, R); f.juggle = 0;
@@ -748,13 +748,12 @@ function stepSwirl(f, L, R) {
 function stepLaunched(f, L, R) {
   f.vy -= GRAV * (.92 + f.juggle * .035); f.y += f.vy;
   if ((f.x < L && f.vx < 0) || (f.x > R && f.vx > 0)) {
-    if (Math.abs(f.vx) > 5) { f.vy = 7; hitFx(f.x, f.y + 40, f.z, true); shake(8); Sound.play('hitBig'); f.hp > 0 && (f.hp = Math.max(1, f.hp - 5)); }
+    if (Math.abs(f.vx) > 5) { f.vy = 7; hitFx(f.x, f.y + 40, f.z, true); shake(8); Sound.play('hitBig'); f.hp > 0 && (f.hp = Math.max(1, f.hp - 5 * DMG.scale)); }
     f.vx *= -.45;
   }
   if (f.bowl && Math.abs(f.vx) > 5) for (const o of G.foes) if (o !== f && o.hp > 0 && !['air', 'down', 'getup', 'enter'].includes(o.state) && Math.abs(o.z - f.z) < .55 && !f.hitOthers.has(o.id) && Math.abs(o.x - f.x) < (o.w + f.w) / 2 && f.y < o.h) {
     f.hitOthers.add(o.id);
     strike(o, { dmg: 10, launch: [Math.abs(f.vx) * .7, 7], power: 2, stop: 7, bowl: 1 }, Math.sign(f.vx), f.x);
-    fx('word', { s: '保齡球！', x: o.x, y: 130, z: o.z, vy: .7, life: 40, color: '#ffce3a' });
   }
   if (f.y <= 0 && f.sky) {                       // 從龍捲風掉下來，重重摔在地上
     f.sky = 0; f.y = 0; shake(12); Sound.play('slam'); fx('ring', { x: f.x, y: 2, z: f.z, r: 90, life: 18, flat: 1, color: '#c9f59a' });
@@ -793,7 +792,7 @@ function stepShot(s) {
   }
 }
 function drop(f) {
-  const kind = f.kind === 'durian' ? 'pudding' : Math.random() < (G.practice ? .3 : .12) ? (Math.random() < .5 ? 'pudding' : 'herb') : null;
+  const kind = f.kind === 'durian' ? 'pudding' : Math.random() < (G.practice ? .15 : .06) ? 'pudding' : null;
   if (kind && f.kind !== 'boss') G.items.push({ kind, x: f.x, y: 20, vy: 7, z: f.lane, life: 900, age: 0 });
 }
 function stepItem(s) {
@@ -801,7 +800,6 @@ function stepItem(s) {
   s.age++; s.life--; s.vy -= .5; s.y += s.vy; if (s.y < 0) { s.y = 0; s.vy *= -.4; }
   if (s.age > 15 && Math.abs(h.z - s.z) < .5 && Math.abs(h.x - s.x) < 56 && h.y < 60 && h.hp > 0) {
     s.life = 0; Sound.play('item');
-    if (s.kind === 'pudding') h.hp = Math.min(h.hpMax, h.hp + 25); else h.mp = Math.min(h.mpMax, h.mp + 35);
-    fx('word', { s: s.kind === 'pudding' ? '體力 +25' : '魔力 +35', x: h.x, y: 120, z: h.z, vy: .8, life: 40, color: s.kind === 'pudding' ? '#ffd98a' : '#9df07a' });
+    h.hp = Math.min(h.hpMax, h.hp + 25 * DMG.scale); fx('word', { s: `體力 +${25 * DMG.scale}`, x: h.x, y: 120, z: h.z, vy: .8, life: 40, color: '#ffd98a' });
   }
 }

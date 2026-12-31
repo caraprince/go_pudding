@@ -244,7 +244,7 @@ function wNext(h, a) {                            // 目前狀態按下 a 會出
 }
 function wStart(h, name) {
   h.charge = 0; h.held = false;
-  if (name === 'hammer' && h.counterT > 0) { h.charge = 1; h.t = HAMMER.full; fx('word', { s: '反擊！', x: h.x, y: 165, z: h.z, vy: .6, life: 40, color: '#ffd98a' }); }
+  if (name === 'hammer' && h.counterT > 0) { h.charge = 1; h.t = HAMMER.full; }
   if (name === 'hammer') h.counterT = 0;
   if (name === 'drop') { h.vy = 6; h.vx *= .4; }
   if (['rush', 'upper', 'giant'].includes(name)) { h.running = false; h.vx = 0; Input.rumble(500, .6); }
@@ -290,7 +290,7 @@ function wAttack(h, m) {                          // 每一步，在共用的判
     }
   }
   if (h.move === 'rush') {
-    if (t === m.act[0]) { Sound.play('jet'); shake(7); fx('word', { s: '皮蛋突進！', x: h.x, y: 175, z: h.z, vy: .5, life: 44, color: '#ffd98a' }); }
+    if (t === m.act[0]) { Sound.play('jet'); shake(7); }
     if (t >= m.act[0] && t <= m.act[1]) { h.vx = h.face * lerp(30, 20, (t - m.act[0]) / 32); if (t % 3 === 0) fx('puff', { x: h.x - h.face * 40, y: 5, z: h.z, r: 15, life: 16 }); }
   }
   if (m.carry && t > m.act[0] && t <= m.act[1]) {      // 撞到的敵人頂在前面一起走，最後撞飛
@@ -308,13 +308,12 @@ function wAttack(h, m) {                          // 每一步，在共用的判
     if (t === 38) { Sound.play('land'); fx('puff', { x: h.x, y: 4, z: h.z, r: 16, life: 16 }); }
     if (t === a + 2) {
       const k = laneScale(h.z), x = h.x + h.face * WAVE.from * k; Sound.play('ult'); Sound.play('slam'); shake(9); Input.rumble(260, 1); crack(x, h.z, 70);
-      fx('word', { s: '皮蛋衝擊波！', x: h.x, y: 262, z: h.z, vy: .3, life: 46, color: '#ffd98a' });
       G.shots.push({ kind: 'wave', x, x0: x, y: 0, z: h.lane, w: WAVE.w, h: WAVE.h, vx: h.face, dir: h.face, dmg: WAVE.dmg, life: 2, age: 0, hits: new Set() });
     }
   }
   if (h.move === 'giant') {
     const { go, hit, far, high } = GIANT, k = (t - go) / (hit - go), fly = t >= go && t < hit;
-    if (t === go) { Sound.play('wind'); Sound.play('jump2'); crack(h.x, h.z, 80); fx('word', { s: '千年皮蛋！', x: h.x, y: -75, z: h.z, vy: .1, life: 46, color: '#ffd98a', size: 54 }); }
+    if (t === go) { Sound.play('wind'); Sound.play('jump2'); crack(h.x, h.z, 80); }
     h.vx = fly ? h.face * far * laneScale(h.z) / (hit - go) : 0;
     h.y = fly ? 34 * k + high * 4 * k * (1 - k) : 0; h.vy = h.y > 0 ? GRAV : 0;      // 拋物線照公式走，抵銷重力；最後 34 是皮蛋碰到地面的高度
     if (fly && t % 4 === 0) fx('ghost', { x: h.x, y: h.y, z: h.z, life: 8, flat: 1, e: { ...h } });

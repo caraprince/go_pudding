@@ -69,11 +69,9 @@ function drawThing(g, s) {
   if (s.kind === 'leaf') { g.translate(0, -26); g.rotate(s.age * .55 * Math.sign(s.vx)); leafShape(g, 27); return; }
   if (s.life < 180 && s.age % 8 < 4) return;
   g.translate(0, -4 - Math.abs(Math.sin(s.age * .08)) * 6);
-  if (s.kind === 'pudding') {
-    g.lineWidth = 3; g.strokeStyle = INK; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(-13, -26); g.lineTo(13, -26); g.lineTo(19, 0); g.quadraticCurveTo(0, 6, -19, 0); g.closePath(); g.fillStyle = '#ffdc8a'; g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(-14, -26); g.quadraticCurveTo(0, -32, 14, -26); g.lineTo(16, -15); g.quadraticCurveTo(10, -10, 6, -16); g.quadraticCurveTo(0, -8, -6, -16); g.quadraticCurveTo(-11, -10, -16, -15); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.stroke();
-  } else { g.translate(0, -16); leafShape(g, 20); }
+  g.lineWidth = 3; g.strokeStyle = INK; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(-13, -26); g.lineTo(13, -26); g.lineTo(19, 0); g.quadraticCurveTo(0, 6, -19, 0); g.closePath(); g.fillStyle = '#ffdc8a'; g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(-14, -26); g.quadraticCurveTo(0, -32, 14, -26); g.lineTo(16, -15); g.quadraticCurveTo(10, -10, 6, -16); g.quadraticCurveTo(0, -8, -6, -16); g.quadraticCurveTo(-11, -10, -16, -15); g.closePath(); g.fillStyle = '#a5532a'; g.fill(); g.stroke();
 }
 // 香菜龍捲風：下寬上窄，從地面大範圍往上集中。side -1 是主角後面那半圈，1 是前面那半圈
 function drawTornado(g, s, side) {
@@ -166,7 +164,7 @@ function drawFx(g, f, cam) {
     case 'ghost': g.globalAlpha = (f.a || .35) * (1 - k); drawGhost(g, f); break;
     case 'smear': g.globalAlpha = (1 - k) * .5; g.fillStyle = '#c9752f'; g.beginPath(); g.ellipse(0, 1, f.r, 6 * (1 - k * .6), 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,225,160,.6)'; g.beginPath(); g.ellipse(0, -1, f.r * .7, 2 * (1 - k), 0, 0, 7); g.fill(); break;
     case 'star': star(g, 0, 0, f.r * (.6 + easeOut(k) * .6), f.color, f.rot); star(g, 0, 0, f.r * .55 * (1 - k), '#fff', f.rot + .5); break;
-    case 'num': text(g, f.s, 0, 0, f.big ? 44 : 31, f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
+    case 'num': text(g, f.s, 0, 0, f.crit ? 50 : f.big ? 40 : 28, f.crit ? '#ff6a3d' : f.big ? '#ffd23e' : '#fff', { line: 5 }); break;
     case 'word': { const p = Math.min(1, f.t / 5); g.scale(1.5 - p * .5, 1.5 - p * .5); text(g, f.s, 0, 0, f.size || 36, f.color, { line: 6 }); break; }
     case 'stab': {                               // 戳中：一道往下穿過去的光，加上往外散開的圈
       g.rotate(f.rot || 0); const q = easeOut(k), w = 15 * (1 - k), len = 45 + 55 * q;
@@ -416,7 +414,7 @@ const Menu = {
     text(g, m.msg || '選好格子後按確定，再按想用的按鍵。方向鍵和 WASD 固定用來移動。', W / 2, 520, 15.5, m.msg ? '#ffb39a' : '#cbb8cf', { weight: 700 });
   },
   result(g) {
-    const s = G.stat, sec = s.time / 60, pts = (sec < 200 ? 2 : sec < 300 ? 1 : 0) + (s.taken < 100 ? 2 : s.taken < 220 ? 1 : 0) + (s.best >= 80 ? 2 : s.best >= 40 ? 1 : 0) - s.retry;
+    const s = G.stat, sec = s.time / 60, pts = (sec < 200 ? 2 : sec < 300 ? 1 : 0) + (s.taken < 100 * DMG.scale ? 2 : s.taken < 220 * DMG.scale ? 1 : 0) + (s.best >= 80 ? 2 : s.best >= 40 ? 1 : 0) - s.retry;
     const [r, c] = pts >= 6 ? ['S', '#ffd23e'] : pts >= 4 ? ['A', '#ff8a5a'] : pts >= 2 ? ['B', '#8ad4ff'] : ['C', '#cbb8cf'];
     text(g, '夜市恢復和平！', W / 2, 76, 50, '#ffcf5a', { line: 10 });
     [['難度', G.lv.name], ['時間', `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`], ['最大連擊', s.best], ['打倒敵人', s.ko], ['受到傷害', s.taken], ['再挑戰', `${s.retry} 次`]].forEach(([a, b], i) => { text(g, a, 330, 150 + i * 41, 23, '#fff3d6', { align: 'left', line: 5 }); text(g, b, 570, 150 + i * 41, 26, '#fff', { align: 'right', line: 5 }); });
