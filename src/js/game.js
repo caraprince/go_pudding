@@ -5,7 +5,7 @@
 // 想調手感，先看這裡的 HERO、MOVES、FOES、ZONES。
 
 const GRAV = .62;
-const DMG = { scale: 10, spread: .1 };              // 畫面上的體力和傷害是下面這些表的幾倍；每一下隨機加減幾成
+const DMG = { scale: 100, spread: .1 };              // 畫面上的體力和傷害是下面這些表的幾倍；每一下隨機加減幾成
 const BAR = 50;                                   // 魔力條一段是多少魔力
 const HERO = { hp: 90, bars: 2, gain: 2.6, hurt: .8, walk: 4.8, run: 8.8, dodge: 13, dodgeT: 18, dodgeInv: 15, jump: 18, pogo: 16, w: 64, h: 86 };      // bars 魔力條有幾段，一般指令招式用一段，最強的招式用兩段；gain 打中一下、hurt 每受到表上 1 點傷害回多少魔力，不會自己恢復
 
@@ -530,7 +530,7 @@ function strike(f, m, dir, fromX, ult) {
   if (!ult) h.mp = Math.min(h.mpMax, h.mp + h.s.gain);
   const big = m.stop > 7, hx = (f.x * 2 + (fromX + dir * 60)) / 3, hy = f.y + Math.min(f.h * .55, 110);
   hitFx(hx, hy, f.z, big);
-  fx('num', { s: dmg, x: f.x + rand(-36, 36), y: f.y + f.h + 6 + (crit ? 30 : rand(0, 18)), z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big: big || back > 1, crit });
+  fx('num', { s: dmg, x: f.x + rand(-48, 48), y: f.y + f.h + 6 + (crit ? 30 : rand(0, 18)), z: f.z, vx: rand(-.5, .5), vy: 2.4, g: .09, life: 38, big: big || back > 1, crit });
   G.stop = Math.max(G.stop, m.stop); if (big) { shake(m.stop * .7); Input.rumble(120, .8); } else Input.rumble(50, .35);
   Sound.play(big ? 'hitBig' : 'hit');
   const dead = f.hp <= 0, air = f.y > 0 || f.state === 'air';
