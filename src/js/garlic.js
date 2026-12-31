@@ -37,7 +37,7 @@ const SLIP = { far: 235, from: 4, to: 21 }, slipRun = t => easeOut(clamp((t - SL
 const DIVE = { vx: 13.5, vy: 14.5 };                                    // 俯衝往前、往下的速度
 const CUT = { from: 14, hit: 28, out: 42 };                             // 蒜影一閃：第幾格瞬移到畫面邊緣並揮出橫刀、敵人第幾格才一起被斬開、第幾格轉身
 // 蒜影連閃的路線，照 Kevin 的草圖：[往前多遠, 多高]。前三刀是往前上、往後橫越、往前上；他後來再加一刀，所以接著往後上、往前上到最高點，最後垂直劈到地面
-const ZIG = { path: [[0, 0], [203, 128], [-90, 157], [160, 346], [-72, 432], [63, 540], [63, 0]], last: 5, at: [14, 22, 30, 38, 46, 60], hit: 62, lift: [40, 140, 250, 350, 445], reach: 110 };      // at 每一段第幾格出發，hit 最後一劈打中，lift 敵人被帶到多高，reach 離刀光多近會被打到
+const ZIG = { path: [[0, 0], [203, 128], [-90, 157], [160, 346], [-72, 432], [63, 540], [63, 0]], last: 5, at: [14, 22, 30, 38, 46, 60], hit: 62, lift: [40, 140, 250, 350, 445], reach: 110, rush: { at: 13, v: 30, far: 260, gap: 30, miss: 74, back: 25 } };      // at 每一段第幾格出發，hit 最後一劈打中，lift 敵人被帶到多高，reach 離刀光多近會被打到；rush 出招前先往前衝：第幾格開始、多快、最遠多遠、離敵人多近算碰到，沒碰到就跳到 miss 收招，還多少魔力（消耗的一半）
 const zigSeg = t => { let i = 0; while (i < ZIG.last && t >= ZIG.at[i + 1]) i++; return i; }, zigGo = (i, t) => easeOut(clamp((t - ZIG.at[i] + 1) / 3, 0, 1));      // 現在是第幾段、這一段走了幾成（三格就到）
 function zigPoint(h, i) {                         // 路線上第 i 個點的位置。太靠近畫面邊緣時整條路線往內移
   if (!i) return [h.x0, 0];
@@ -111,6 +111,7 @@ function gPose(e) {
     if (lag) { const h = get(t - lag / 2), q = get(t - lag); for (const k of ['hr', 'hx', 'hy', 'hl', 'hw']) p[k] = h[k]; for (const k of ['lr', 'fl', 'fw']) p[k] = q[k]; }
     p.turn = gTurn(m, t);
     if (m === 'dive' && t >= 10 && t < 24) p.turn = e.age * .75;      // 俯衝多久就轉多久
+    if (m === 'zig' && e.dashing) Object.assign(p, { br: 1.42, qy: 1.3, qx: .78, fa: -2.35, fl: 2.1, fw: .62 });      // 往前衝找敵人
     if (m === 'zig' && t >= ZIG.at[0] && t < ZIG.hit) {      // 頭朝著這一段的方向；到最高點後翻身，頭朝下
       const i = zigSeg(t), [a, b] = [ZIG.path[i], ZIG.path[i + 1]], q = clamp((t - 52) / 6, 0, 1); p.br = Math.atan2(Math.abs(b[0] - a[0]), b[1] - a[1]);
       if (i === ZIG.last - 1 && q) { p.br = lerp(p.br, PI, smooth(q)); p.qy = lerp(p.qy, .95, Math.sin(PI * q)); p.qx = lerp(p.qx, .95, Math.sin(PI * q)); }
@@ -218,7 +219,7 @@ function gBack(g, e, p) {                         // 畫在角色後面
   if (G_TURN[m]) spinRings(g, p, true);
   if (m === 'slip' && t > 5 && t < 21) gLines(g, -150, -36, [-52, -36, -20, -7], .85);
   if (m === 'adash' && t > 2 && t < 16) gLines(g, -170, -50, [-78, -60, -42, -24], .9);
-  if (m === 'unseen' && t >= UNSEEN.run && t < UNSEEN.gone) gLines(g, -230, -50, [-82, -66, -48, -30, -14], .95);
+  if (m === 'unseen' && t >= UNSEEN.run && t < UNSEEN.gone || m === 'zig' && e.dashing) gLines(g, -230, -50, [-82, -66, -48, -30, -14], .95);
   if (m === 'dive' && t >= 10 && t < 24) { g.save(); g.translate(0, -44); g.rotate(Math.atan2(DIVE.vy, DIVE.vx)); gLines(g, -190, -60, [-30, -10, 12, 32], .85); g.restore(); }
   if (m === 'rise' && t > 8 && t < 20 && e.y > 20) { g.save(); g.rotate(PI / 2); gLines(g, Math.min(90, e.y), 8, [-26, -8, 12, 30], .65); g.restore(); }
   if (m === 's5' && t > 6 && t < 14) gLines(g, 20, 160, [-88, -74, -42, -28], .7);
@@ -289,7 +290,7 @@ function gStart(h, name) {
   if (name === 'adash') { h.airDashed = true; h.dodgeReq = 0; h.inv = Math.max(h.inv, 14); fx('ring', { x: h.x - h.face * 30, y: h.y + 40, z: h.z, r: 46, life: 12, color: '#d9f59a' }); }
   if (MOVES[name].cost > 20) { h.vx = 0; h.inv = Math.max(h.inv, MOVES[name].dur - 6); Input.rumble(400, .5); }
   if (name === 'cut') G.dark = 48;
-  if (name === 'zig') { G.dark = 68; h.caught = []; }
+  if (name === 'zig') { G.dark = 68; h.caught = []; h.prey = null; h.dashing = false; }
   if (name === 'unseen') { G.dark = 24; h.prey = null; h.dashing = false; }
 }
 // 空中衝刺：閃躲鍵在空中的用法，每次離地一次，不用能量
@@ -300,6 +301,12 @@ function gAirDash(h, dir) {
 }
 const gFoes = (h, reach, lanes = .55) => G.foes.filter(f => f.hp > 0 && !(f.state === 'enter' && f.t < 0) && Math.abs(f.z - h.z) < lanes && Math.abs(f.x - h.x) < reach * laneScale(h.z) + f.w / 2);
 function gPass(h, x0, x1) { for (const f of G.foes) if (Math.abs(f.z - h.z) < .55 && (f.x - x0) * (f.x - x1) < 0) f.lost = 20; }      // 從身上穿過去之後，敵人要愣一下才會轉身
+// 往前衝到 x 的路上，自己這條線第一個碰到的敵人；reach 是離敵人身體多近算碰到
+function gTouch(h, x, reach) {
+  const d = h.dir0; let f = null;
+  for (const o of G.foes) if (o.hp > 0 && !['dead', 'swirl'].includes(o.state) && !(o.state === 'enter' && o.t < 0) && Math.abs(o.z - h.z) < .55 && o.y < 90 && (o.x - h.x) * d > -o.w / 2 && (o.x - x) * d < reach + o.w / 2 && (!f || (o.x - f.x) * d < 0)) f = o;
+  return f;
+}
 /* 蒜影無閃：held 是被定住的敵人，第一個是碰到的目標，其他是旁邊被刀光掃到的 */
 function gHold(h, f) {
   if (busy(f)) { setState(f, 'recover'); f.windup = 0; } else if (f.y <= 0 && !f.d.armor && f.state !== 'dizzy') { setState(f, 'hurt'); f.stun = 30; }
@@ -381,7 +388,20 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       return true;
     }
     case 'zig': {
-      const { at, hit, lift, reach, last } = ZIG; h.vx = 0; if (t < at[0]) return true;
+      const { at, hit, lift, reach, last, rush } = ZIG; h.vx = 0;
+      if (t === rush.at && !h.prey && !h.dashing) { h.dashing = true; Sound.play('blink'); fx('puff', { x: h.x, y: 5, z: h.z, r: 20, life: 18 }); }
+      if (h.dashing) {                           // 先沿自己這條線往前衝一小段，碰到敵人才開始連閃
+        const [L, R] = bounds(), d = h.dir0, left = rush.far * k - (h.x - h.x0) * d, x = clamp(h.x + d * Math.min(rush.v * k, left), L, R), f = gTouch(h, x, rush.gap * k);
+        gGhost(h, h.x, .5, 11);
+        if (f) {
+          const stop = clamp(f.x - d * (rush.gap * k + f.w / 2), L, R); if ((stop - h.x) * d > 0) h.x = stop;      // 本來就貼著敵人時不後退
+          h.dashing = false; h.prey = f; h.x0 = h.x; h.t = at[0] - 1; h.inv = Math.max(h.inv, m.dur - at[0]); G.dark = Math.max(G.dark, 54);
+          if (busy(f)) { setState(f, 'recover'); f.atk = null; f.windup = 0; }
+        } else if (h.x = x, left <= rush.v * k || x === (d > 0 ? R : L)) { h.dashing = false; h.t = rush.miss; h.inv = Math.min(h.inv, 12); G.dark = Math.min(G.dark, 14); h.mp = Math.min(h.mpMax, h.mp + rush.back); }
+        else h.t = rush.at - 1;                  // 還在衝，停在橫衝的姿勢
+        return true;
+      }
+      if (t < at[0]) return true;
       if (t <= hit) {
         const i = zigSeg(t), p = zigPoint(h, i), q = zigPoint(h, i + 1), u = zigGo(i, t);
         if (t === at[i]) {                       // 每一段出發：沿路留下殘影
@@ -397,7 +417,7 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
         };
         for (const s of G.shots) if (s.foe && near(s)) { s.life = 0; burst(s.x, s.y + 16, s.z, 8, gGreen, 5); }
         if (t === at[i] + 2) for (const f of G.foes) {
-          const held = h.caught.includes(f); if (f.hp <= 0 || !held && !near(f)) continue;
+          const held = h.caught.includes(f); if (f.hp <= 0 || !held && !near(f) && (i || f !== h.prey)) continue;      // 碰到的那個敵人第一刀一定打得到
           if (f.state === 'getup') setState(f, 'hurt');
           const side = i < last ? h.face : Math.sign(f.x - h.x) || h.dir0;
           if (i === last) { strike(f, f.y > 60 ? { ...m.end, launch: [2, -22] } : m.end, side, h.x, true); fx('star', { x: f.x, y: f.y + 50, z: f.z, r: 62, life: 15, color: '#d9f59a', rot: 0 }); }
@@ -417,8 +437,7 @@ function gAttack(h, m, dir) {                     // 出招中的每一步，在
       if (t < hit) G.dark = Math.max(G.dark, 20);
       if (t === run) { h.dashing = true; Sound.play('blink'); Sound.play('jet'); fx('puff', { x: h.x, y: 5, z: h.z, r: 22, life: 18 }); }
       if (h.dashing) {                           // 沿自己這條線往前衝，找路上最近的敵人
-        const [L, R] = bounds(), d = h.dir0, x = clamp(h.x + d * v * k, L, R); let f = null;
-        for (const o of G.foes) if (o.hp > 0 && !['dead', 'swirl'].includes(o.state) && !(o.state === 'enter' && o.t < 0) && Math.abs(o.z - h.z) < .55 && o.y < 90 && (o.x - h.x) * d > -o.w / 2 && (o.x - x) * d < reach * k + o.w / 2 && (!f || (o.x - f.x) * d < 0)) f = o;
+        const [L, R] = bounds(), d = h.dir0, x = clamp(h.x + d * v * k, L, R); const f = gTouch(h, x, reach * k);
         gGhost(h, h.x, .5, 12);
         if (f) {
           h.dashing = false; h.t = gone; h.prey = f; h.x = clamp(f.x - d * (reach * k + f.w / 2), L, R); h.px = f.x; h.py = f.y; h.pz = f.z;
