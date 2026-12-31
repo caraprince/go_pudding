@@ -533,7 +533,7 @@ function drawChili(g, e) {
 const SPIKES = Array.from({ length: 22 }, (_, i) => i / 22 * Math.PI * 2);
 function drawDurian(g, e) {
   const boss = e.kind === 'boss', p = enemyPose(e), roll = e.state === 'attack' && e.atk === 'roll', step = Math.abs(e.vx) > .3 && e.y <= 0 && !roll ? Math.sin(e.age * .2) * 8 : 0;
-  const S = boss ? 2.27 : 1.05;                     // 改頭目大小時，game.js 的 FOES.boss 也要跟著改
+  const S = boss ? 4.26 : 1.05;                     // 改頭目大小時，game.js 的 FOES.boss 也要跟著改
   g.scale(S, S); g.translate(p.x, p.y);
   if (roll) { g.translate(0, -44); g.rotate(e.t * .4); g.translate(0, 44); }
   else if (!['air', 'swirl', 'down', 'dead'].includes(e.state)) { limb(g, -18 + step, -5, 10, '#6b4a22'); limb(g, 18 - step, -5, 10, '#6b4a22'); }
@@ -562,6 +562,7 @@ function drawDurian(g, e) {
   if (!roll) { limb(g, 40 + p.a * 10, -34 - (e.atk === 'slam' ? Math.max(0, -p.a) * 56 : 0), 11, '#8a6532'); limb(g, -40 - p.a * 6, -34 - (e.atk === 'slam' ? Math.max(0, -p.a) * 50 : 0), 11, '#8a6532'); }
 }
 const DRAW = { spoon: drawSpoon, chili: drawChili, durian: drawDurian, boss: drawDurian };
+function drawFoe(g, e) { if (e.size > 1) g.scale(e.size, e.size); DRAW[e.kind](g, e); }
 
 /* ───── 夜市背景 ───── */
 const Bg = {
